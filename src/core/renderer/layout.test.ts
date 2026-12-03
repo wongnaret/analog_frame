@@ -40,7 +40,7 @@ describe('layout geometry', () => {
 });
 
 describe('formatSplitFooterLines', () => {
-  it('places camera + lens on line 1 left, scanner on line 2 left, and film + ISO on the right', () => {
+  it('places camera on line 1 left, lens on line 2 left, scanner on line 3 left, and film + ISO on the right', () => {
     const lines = formatSplitFooterLines(
       {
         mode: 'film',
@@ -67,8 +67,9 @@ describe('formatSplitFooterLines', () => {
       },
     );
 
-    expect(lines.leftPrimary).toBe('CAMERA: PENTAX 17  ·  LENS: 25MM F3.5');
-    expect(lines.leftSecondary).toBe('SCANNER: Frontier SP-3000  ·  ARTIST: Edd');
+    expect(lines.leftPrimary).toBe('CAMERA: PENTAX 17');
+    expect(lines.leftSecondary).toBe('LENS: 25MM F3.5');
+    expect(lines.leftTertiary).toBe('SCANNER: Frontier SP-3000  ·  ARTIST: Edd');
     expect(lines.rightPrimary).toBe('FILM: ILFORD HP5 PLUS 400');
     expect(lines.rightSecondary).toBe('ISO: 400');
     expect(lines.captionLine).toBe('Wedding day');
@@ -103,12 +104,13 @@ describe('formatSplitFooterLines', () => {
 
     expect(lines.leftPrimary).toBe('LENS: 50MM F/1.8');
     expect(lines.leftSecondary).toBe('');
+    expect(lines.leftTertiary).toBe('');
     expect(lines.rightPrimary).toBe('FILM: KODAK PORTRA 400');
     expect(lines.rightSecondary).toBe('ISO: 400');
     expect(lines.captionLine).toBe('');
   });
 
-  it('formats digital mode with camera/lens on left and exposure settings + ISO on right', () => {
+  it('formats digital mode with camera/lens on separate lines, artist on line 3, and exposure settings + ISO on right', () => {
     const lines = formatSplitFooterLines(
       {
         mode: 'digital',
@@ -136,7 +138,8 @@ describe('formatSplitFooterLines', () => {
     );
 
     expect(lines.leftPrimary).toBe('CAMERA: SONY A7C II');
-    expect(lines.leftSecondary).toBe('LENS: FE 35mm F1.4 GM  ·  ARTIST: Edd');
+    expect(lines.leftSecondary).toBe('LENS: FE 35MM F1.4 GM');
+    expect(lines.leftTertiary).toBe('ARTIST: Edd');
     expect(lines.rightPrimary).toBe('35MM  ·  F/1.4  ·  1/500S');
     expect(lines.rightSecondary).toBe('ISO: 400');
     expect(lines.captionLine).toBe('Blue hour');

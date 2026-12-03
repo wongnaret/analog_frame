@@ -6,6 +6,7 @@ export const DEFAULT_WATERMARK_TEXT = 'ANALOG FRAME';
 export interface SplitFooterLines {
   leftPrimary: string;
   leftSecondary: string;
+  leftTertiary: string;
   rightPrimary: string;
   rightSecondary: string;
   captionLine: string;
@@ -25,16 +26,14 @@ export function formatSplitFooterLines(
       ? metadata.caption.trim()
       : '';
 
+  const leftPrimary = (
+    camera ? `CAMERA: ${camera}` : lens ? `LENS: ${lens}` : ''
+  ).toUpperCase();
+  const leftSecondary =
+    camera && lens ? `LENS: ${lens}`.toUpperCase() : '';
+
   if (metadata.mode === 'digital') {
-    const leftPrimary = (
-      camera ? `CAMERA: ${camera}` : lens ? `LENS: ${lens}` : ''
-    ).toUpperCase();
-    const leftSecondary = [
-      camera && lens ? `LENS: ${lens}` : '',
-      artist ? `ARTIST: ${artist}` : '',
-    ]
-      .filter(Boolean)
-      .join('  ·  ');
+    const leftTertiary = artist ? `ARTIST: ${artist}` : '';
 
     const rightPrimary = [
       metadata.focalLength?.trim() ?? '',
@@ -52,21 +51,14 @@ export function formatSplitFooterLines(
     return {
       leftPrimary,
       leftSecondary,
+      leftTertiary,
       rightPrimary,
       rightSecondary,
       captionLine,
     };
   }
 
-  const leftPrimary = [
-    camera ? `CAMERA: ${camera}` : '',
-    lens ? `LENS: ${lens}` : '',
-  ]
-    .filter(Boolean)
-    .join('  ·  ')
-    .toUpperCase();
-
-  const leftSecondary = [
+  const leftTertiary = [
     scanner ? `SCANNER: ${scanner}` : '',
     artist ? `ARTIST: ${artist}` : '',
   ]
@@ -83,6 +75,7 @@ export function formatSplitFooterLines(
   return {
     leftPrimary,
     leftSecondary,
+    leftTertiary,
     rightPrimary,
     rightSecondary,
     captionLine,
@@ -121,12 +114,13 @@ export function drawOuterTypography(
   const {
     leftPrimary,
     leftSecondary,
+    leftTertiary,
     rightPrimary,
     rightSecondary,
     captionLine,
   } = formatSplitFooterLines(metadata, visibility);
 
-  const hasLeft = Boolean(leftPrimary || leftSecondary);
+  const hasLeft = Boolean(leftPrimary || leftSecondary || leftTertiary);
   const hasRight = Boolean(rightPrimary || rightSecondary);
 
   if (!hasLeft && !hasRight && !captionLine) {
@@ -137,18 +131,23 @@ export function drawOuterTypography(
   ctx.textBaseline = 'middle';
 
   const hasPrimaryRow = Boolean(leftPrimary || rightPrimary);
-  const hasSecondaryRow = Boolean(leftSecondary || rightSecondary);
+  const hasTertiaryRow = Boolean(leftTertiary);
+  const hasSecondaryRow = Boolean(
+    leftSecondary || (!hasTertiaryRow && rightSecondary),
+  );
   const splitRowHeight =
-    (hasPrimaryRow ? 66 * scale : 0) + (hasSecondaryRow ? 54 * scale : 0);
-  const captionHeight = captionLine ? 56 * scale : 0;
+    (hasPrimaryRow ? 66 * scale : 0) +
+    (hasSecondaryRow ? 56 * scale : 0) +
+    (hasTertiaryRow ? 46 * scale : 0);
+  const captionHeight = captionLine ? 52 * scale : 0;
   const totalHeight = splitRowHeight + captionHeight;
 
-  let cursorY = footer.y + Math.max(16 * scale, (footer.height - totalHeight) / 2);
+  let cursorY = footer.y + Math.max(12 * scale, (footer.height - totalHeight) / 2);
 
   const leftX = footer.x;
-  const leftMaxW = footer.width * 0.54;
+  const leftMaxW = footer.width * 0.56;
   const rightX = footer.x + footer.width;
-  const rightMaxW = footer.width * 0.42;
+  const rightMaxW = footer.width * 0.40;
 
   if (hasPrimaryRow) {
     const primaryY = cursorY + 32 * scale;
@@ -162,8 +161,8 @@ export function drawOuterTypography(
         leftMaxW,
         'left',
         (s) => `700 ${s}px "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif`,
-        56 * scale,
-        26 * scale,
+        58 * scale,
+        30 * scale,
       );
     }
     if (rightPrimary) {
@@ -176,17 +175,17 @@ export function drawOuterTypography(
         rightMaxW,
         'right',
         (s) => `600 ${s}px "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif`,
-        50 * scale,
-        24 * scale,
+        52 * scale,
+        26 * scale,
       );
     }
     cursorY += 66 * scale;
   }
 
   if (hasSecondaryRow) {
-    const secondaryY = cursorY + 26 * scale;
+    const secondaryY = cursorY + 28 * scale;
     if (leftSecondary) {
-      ctx.fillStyle = palette.secondaryText;
+      ctx.fillStyle = palette.primaryText;
       drawFittedAlignedText(
         ctx,
         leftSecondary,
@@ -194,12 +193,12 @@ export function drawOuterTypography(
         secondaryY,
         leftMaxW,
         'left',
-        (s) => `500 ${s}px "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif`,
-        40 * scale,
-        22 * scale,
+        (s) => `600 ${s}px "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif`,
+        46 * scale,
+        24 * scale,
       );
     }
-    if (rightSecondary) {
+    if (!hasTertiaryRow && rightSecondary) {
       ctx.fillStyle = palette.secondaryText;
       drawFittedAlignedText(
         ctx,
@@ -213,7 +212,40 @@ export function drawOuterTypography(
         20 * scale,
       );
     }
-    cursorY += 54 * scale;
+    cursorY += 56 * scale;
+  }
+
+  if (hasTertiaryRow) {
+    const tertiaryY = cursorY + 22 * scale;
+    if (leftTertiary) {
+      ctx.fillStyle = palette.secondaryText;
+      drawFittedAlignedText(
+        ctx,
+        leftTertiary,
+        leftX,
+        tertiaryY,
+        leftMaxW,
+        'left',
+        (s) => `500 ${s}px "JetBrains Mono", ui-monospace, monospace`,
+        34 * scale,
+        20 * scale,
+      );
+    }
+    if (rightSecondary) {
+      ctx.fillStyle = palette.secondaryText;
+      drawFittedAlignedText(
+        ctx,
+        rightSecondary,
+        rightX,
+        tertiaryY,
+        rightMaxW,
+        'right',
+        (s) => `500 ${s}px "JetBrains Mono", ui-monospace, monospace`,
+        34 * scale,
+        20 * scale,
+      );
+    }
+    cursorY += 46 * scale;
   }
 
   if (captionLine) {

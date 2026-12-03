@@ -41,7 +41,7 @@ Every exported image combines two distinct visual layers inside an Instagram-exa
 3. **Film Rebate (`film-rebate`)**:
    - Sprocket-free black negative border with subtle film-gate notches and minimal edge markings.
 4. **Editorial Spec Card (`editorial-card`)**:
-   - Warm archival card framing the photo with a structured, bold typography specification block underneath (`CAMERA`, `LENS`, `FILM`, `ISO`, `DATE`, `ARTIST` in Film mode; `CAMERA`, `LENS`, `FOCAL`, `APERTURE`, `SHUTTER`, `ISO`, `DATE`, `ARTIST` in Digital mode).
+   - Warm archival card framing the photo with a structured, bold typography specification block underneath: in Film mode, the Film Stock headline sits above a baseline-aligned 2-column block (`ISO`, `FRAME`, and optional `DATE`/`ARTIST` on the left; `CAMERA`, `LENS`, and `SCANNER` on 3 separate lines on the right); in Digital mode, the Camera headline sits above exposure specs on the left (`ISO`, `SHUTTER`, `DATE`/`ARTIST`) and optics specs on the right (`LENS`, `FOCAL`, `APERTURE`).
 5. **Half-Frame Single (`half-frame-single`)**:
    - Authentic 35mm half-frame strip featuring **4 rounded sprocket holes** along the narrow 17–18 mm edges (top/bottom on portrait half-frames, left/right on rotated landscape half-frames) with outer-margin film emulsion name and frame markers.
 6. **Half-Frame Diptych (`half-frame-diptych`)**:

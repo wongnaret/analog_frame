@@ -81,59 +81,96 @@ export const editorialCardTemplate: FrameTemplate = {
     ctx.fillText(headline, specLeft, cursorY, specWidth);
     cursorY += titleSize + 20 * scale;
 
-    // 2-column spec rows
-    const specs: Array<[string, string]> = isDigital
+    // 2-column spec rows (Left: film/exposure specs, Right: Camera / Lens / Scanner)
+    const leftSpecs: Array<[string, string]> = isDigital
+      ? [
+          ['ISO', metadata.iso.trim() || '—'],
+          ...(metadata.shutterSpeed?.trim()
+            ? ([['SHUTTER', metadata.shutterSpeed.trim()]] as Array<[string, string]>)
+            : []),
+        ]
+      : [
+          ['ISO', metadata.iso.trim() || '—'],
+          ...(visibility.showFrameNumber && metadata.frameNumber.trim()
+            ? ([['FRAME', `#${metadata.frameNumber.trim()}`]] as Array<[string, string]>)
+            : []),
+        ];
+
+    if (visibility.showDate && metadata.date.trim()) {
+      leftSpecs.push(['DATE', metadata.date.trim()]);
+    }
+    if (visibility.showArtist && metadata.artist.trim()) {
+      leftSpecs.push(['ARTIST', metadata.artist.trim()]);
+    }
+
+    const rightSpecs: Array<[string, string]> = isDigital
       ? [
           ['LENS', metadata.lens.trim() || '—'],
-          ['ISO', metadata.iso.trim() || '—'],
+          ...(metadata.focalLength?.trim()
+            ? ([['FOCAL', metadata.focalLength.trim()]] as Array<[string, string]>)
+            : []),
+          ...(metadata.aperture?.trim()
+            ? ([['APERTURE', metadata.aperture.trim()]] as Array<[string, string]>)
+            : []),
         ]
       : [
           ['CAMERA', metadata.camera.trim() || '—'],
           ['LENS', metadata.lens.trim() || '—'],
-          ['EXPOSURE', metadata.iso.trim() ? `ISO ${metadata.iso.trim()}` : '—'],
+          ...(metadata.scanner?.trim()
+            ? ([['SCANNER', metadata.scanner.trim()]] as Array<[string, string]>)
+            : []),
         ];
 
-    if (isDigital) {
-      if (metadata.focalLength?.trim()) specs.push(['FOCAL', metadata.focalLength.trim()]);
-      if (metadata.aperture?.trim()) specs.push(['APERTURE', metadata.aperture.trim()]);
-      if (metadata.shutterSpeed?.trim()) specs.push(['SHUTTER', metadata.shutterSpeed.trim()]);
-    } else if (metadata.scanner?.trim()) {
-      specs.push(['SCANNER', metadata.scanner.trim()]);
-    }
-
-    if (visibility.showDate && metadata.date.trim()) {
-      specs.push(['DATE', metadata.date.trim()]);
-    }
-    if (visibility.showArtist && metadata.artist.trim()) {
-      specs.push(['ARTIST', metadata.artist.trim()]);
-    }
-    if (!isDigital && visibility.showFrameNumber && metadata.frameNumber.trim()) {
-      specs.push(['FRAME', `#${metadata.frameNumber.trim()}`]);
-    }
-
     const rowFontSize = Math.max(13, 28 * scale);
-    const rowStep = rowFontSize + 16 * scale;
+    const labelFontSize = Math.round(rowFontSize * 0.78);
+    const rowStep = rowFontSize + 18 * scale;
     const colGap = 24 * scale;
-    const colWidth = (specWidth - colGap) / 2;
+    const leftColWidth = Math.round(specWidth * 0.36);
+    const rightColWidth = specWidth - leftColWidth - colGap;
+    const rightColX = specLeft + leftColWidth + colGap;
 
-    specs.slice(0, 6).forEach(([label, value], idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const x = specLeft + col * (colWidth + colGap);
-      const y = cursorY + row * rowStep;
+    const visibleLeft = leftSpecs.slice(0, 3);
+    const visibleRight = rightSpecs.slice(0, 3);
+    const totalRows = Math.max(visibleLeft.length, visibleRight.length);
 
-      ctx.fillStyle = palette.secondaryText;
-      ctx.font = `600 ${Math.round(rowFontSize * 0.78)}px "JetBrains Mono", monospace`;
-      ctx.fillText(label, x, y);
+    const drawSpecColumn = (
+      items: Array<[string, string]>,
+      colX: number,
+      colW: number,
+    ) => {
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      items.forEach(([label, value], rowIdx) => {
+        // Align label & value to the exact same alphabetic baseline across columns
+        const baselineY = cursorY + rowIdx * rowStep + rowFontSize;
 
-      const labelW = ctx.measureText(label).width + 14 * scale;
-      ctx.fillStyle = palette.primaryText;
-      ctx.font = `500 ${rowFontSize}px "JetBrains Mono", monospace`;
-      ctx.fillText(value, x + labelW, y - 2 * scale, Math.max(40, colWidth - labelW));
-    });
+        ctx.fillStyle = palette.secondaryText;
+        ctx.font = `600 ${labelFontSize}px "JetBrains Mono", monospace`;
+        ctx.fillText(label, colX, baselineY);
+
+        const labelW = ctx.measureText(label).width + 14 * scale;
+        const maxValueW = Math.max(40, colW - labelW);
+
+        let valueSize = rowFontSize;
+        ctx.fillStyle = palette.primaryText;
+        ctx.font = `500 ${valueSize}px "JetBrains Mono", monospace`;
+        while (
+          valueSize > Math.max(10, Math.round(rowFontSize * 0.6)) &&
+          ctx.measureText(value).width > maxValueW
+        ) {
+          valueSize -= 1;
+          ctx.font = `500 ${valueSize}px "JetBrains Mono", monospace`;
+        }
+        ctx.fillText(value, colX + labelW, baselineY, maxValueW);
+      });
+    };
+
+    drawSpecColumn(visibleLeft, specLeft, leftColWidth);
+    drawSpecColumn(visibleRight, rightColX, rightColWidth);
 
     if (visibility.showCaption && metadata.caption.trim()) {
-      const captionY = cursorY + Math.ceil(Math.min(specs.length, 6) / 2) * rowStep + 10 * scale;
+      const captionY = cursorY + totalRows * rowStep + 14 * scale;
+      ctx.textBaseline = 'top';
       ctx.fillStyle = palette.secondaryText;
       ctx.font = `italic 400 ${Math.round(23 * scale)}px "Newsreader", Georgia, serif`;
       ctx.fillText(`“${metadata.caption.trim()}”`, specLeft, captionY, specWidth);

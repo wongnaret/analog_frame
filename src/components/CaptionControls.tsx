@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  HelpCircle,
   KeyRound,
   Plus,
   RotateCcw,
@@ -18,6 +19,7 @@ import type {
   CaptionMoodId,
   CaptionPreferences,
 } from '../core/caption/types';
+import { GeminiSetupModal } from './GeminiSetupModal';
 
 interface CaptionControlsProps {
   draft: CaptionDraft;
@@ -59,6 +61,7 @@ export function CaptionControls({
   const [newTagInput, setNewTagInput] = useState('');
   const [copied, setCopied] = useState(false);
   const [showAiSettings, setShowAiSettings] = useState(false);
+  const [showSetupModal, setShowSetupModal] = useState(false);
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(draft.text);
@@ -78,7 +81,7 @@ export function CaptionControls({
 
   const handleAiClick = () => {
     if (!prefs.geminiApiKey.trim()) {
-      setShowAiSettings(true);
+      setShowSetupModal(true);
       return;
     }
     onGenerateWithAi();
@@ -298,20 +301,31 @@ export function CaptionControls({
                 borderColor: 'var(--border-subtle)',
               }}
             >
-              <div className="mb-1 flex items-center justify-between">
+              <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider">
                   Gemini API Key (BYOK)
                 </span>
-                {prefs.geminiApiKey && (
+                <div className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => onChangeGeminiKey('')}
-                    className="text-[10px] underline"
-                    style={{ color: 'var(--text-secondary)' }}
+                    onClick={() => setShowSetupModal(true)}
+                    className="inline-flex items-center gap-1 text-[10px] font-medium underline transition hover:opacity-80"
+                    style={{ color: 'var(--accent-amber)' }}
                   >
-                    Clear
+                    <HelpCircle className="h-3 w-3" />
+                    <span>How to get a key?</span>
                   </button>
-                )}
+                  {prefs.geminiApiKey && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeGeminiKey('')}
+                      className="text-[10px] underline"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
               <input
                 type="password"
@@ -326,7 +340,7 @@ export function CaptionControls({
               />
               <p className="mt-1.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
                 Stored only in your browser localStorage. Sends a 512px preview
-                directly to Gemini 2.5 Flash.
+                directly to Gemini 3.5 Flash-Lite.
               </p>
             </div>
           )}
@@ -471,6 +485,13 @@ export function CaptionControls({
           </div>
         )}
       </div>
+
+      <GeminiSetupModal
+        isOpen={showSetupModal}
+        apiKey={prefs.geminiApiKey}
+        onChangeApiKey={onChangeGeminiKey}
+        onClose={() => setShowSetupModal(false)}
+      />
     </div>
   );
 }

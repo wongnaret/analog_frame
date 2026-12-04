@@ -4,7 +4,7 @@ import { buildDefaultHashtags, extractHashtagsFromText } from './hashtags';
 import type { GenerateAiCaptionParams } from './types';
 
 const GEMINI_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
 const SYSTEM_INSTRUCTION = `You are an AI assistant integrated into a film photography framing app for the Instagram account @flk.analog. Your task is to generate a minimalist, cool, and vintage-toned Instagram caption along with curated hashtags based on the user's photo and camera metadata.
 
@@ -124,7 +124,6 @@ export async function generateCaptionWithGemini({
           },
         ],
         generationConfig: {
-          temperature: 0.75,
           maxOutputTokens: 300,
         },
       }),
@@ -168,7 +167,7 @@ export async function generateCaptionWithGemini({
   const looksLikeOpeningLine =
     includeOpeningLine &&
     Boolean(firstParagraph) &&
-    !/^(Camera|Lens|Film|Scanner):/i.test(firstParagraph) &&
+    !/^(Camera|Lens|Film|Scanner|Settings):/i.test(firstParagraph) &&
     !firstParagraph.startsWith('#');
 
   const openingLine = looksLikeOpeningLine ? firstParagraph : '';

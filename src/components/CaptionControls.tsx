@@ -18,12 +18,14 @@ import type {
   CaptionDraft,
   CaptionMoodId,
   CaptionPreferences,
+  DailyAiUsage,
 } from '../core/caption/types';
 import { GeminiSetupModal } from './GeminiSetupModal';
 
 interface CaptionControlsProps {
   draft: CaptionDraft;
   prefs: CaptionPreferences;
+  aiUsage: DailyAiUsage;
   isGeneratingAi: boolean;
   aiError: string | null;
   onChangeText: (text: string) => void;
@@ -34,6 +36,7 @@ interface CaptionControlsProps {
   onSelectMood: (mood: CaptionMoodId) => void;
   onChangeContextNote: (note: string) => void;
   onChangeGeminiKey: (key: string) => void;
+  onChangeDailyAiLimit: (limit: number) => void;
   onShuffleOpeningLine: () => void;
   onGenerateWithAi: () => void;
   onResetFromExif: () => void;
@@ -43,6 +46,7 @@ interface CaptionControlsProps {
 export function CaptionControls({
   draft,
   prefs,
+  aiUsage,
   isGeneratingAi,
   aiError,
   onChangeText,
@@ -53,6 +57,7 @@ export function CaptionControls({
   onSelectMood,
   onChangeContextNote,
   onChangeGeminiKey,
+  onChangeDailyAiLimit,
   onShuffleOpeningLine,
   onGenerateWithAi,
   onResetFromExif,
@@ -62,6 +67,8 @@ export function CaptionControls({
   const [copied, setCopied] = useState(false);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showSetupModal, setShowSetupModal] = useState(false);
+  const [editingLimit, setEditingLimit] = useState(false);
+  const [limitInput, setLimitInput] = useState(String(aiUsage.dailyLimit));
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(draft.text);
@@ -354,6 +361,99 @@ export function CaptionControls({
               {aiError}
             </p>
           )}
+
+          {(prefs.geminiApiKey.trim() || aiUsage.requests > 0) && (() => {
+            const ratio = Math.min(
+              1,
+              aiUsage.requests / Math.max(1, aiUsage.dailyLimit),
+            );
+            const barColor =
+              ratio >= 0.95
+                ? '#ef4444'
+                : ratio >= 0.7
+                  ? 'var(--accent-amber)'
+                  : '#22c55e';
+
+            return (
+              <div className="space-y-1 pt-0.5">
+                <div
+                  className="font-mono-tech flex flex-wrap items-center justify-between gap-1 text-[10px]"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <span>
+                    AI today: {aiUsage.requests}/{aiUsage.dailyLimit} reqs
+                    {aiUsage.totalTokens > 0
+                      ? ` · ${aiUsage.totalTokens.toLocaleString()} tok`
+                      : ''}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {editingLimit ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const parsed = Number.parseInt(limitInput, 10);
+                          if (Number.isFinite(parsed) && parsed >= 1) {
+                            onChangeDailyAiLimit(parsed);
+                          }
+                          setEditingLimit(false);
+                        }}
+                        className="inline-flex items-center gap-1"
+                      >
+                        <input
+                          type="number"
+                          min={1}
+                          max={10000}
+                          value={limitInput}
+                          onChange={(e) => setLimitInput(e.target.value)}
+                          onBlur={() => setEditingLimit(false)}
+                          autoFocus
+                          aria-label="Daily AI request limit"
+                          className="w-12 rounded border px-1 py-0 text-[10px] outline-none"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLimitInput(String(aiUsage.dailyLimit));
+                          setEditingLimit(true);
+                        }}
+                        className="underline opacity-75 transition hover:opacity-100"
+                      >
+                        Set limit
+                      </button>
+                    )}
+                    <a
+                      href="https://aistudio.google.com/usage"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline opacity-75 transition hover:opacity-100"
+                    >
+                      Quota ↗
+                    </a>
+                  </div>
+                </div>
+                <div
+                  className="h-1 w-full overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'var(--bg-surface)' }}
+                  aria-label={`Daily AI usage ${aiUsage.requests} of ${aiUsage.dailyLimit}`}
+                >
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.round(ratio * 100)}%`,
+                      backgroundColor: barColor,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

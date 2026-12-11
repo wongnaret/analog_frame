@@ -41,6 +41,20 @@ export interface FormatCaptionParams {
   hashtags: string[];
 }
 
+export interface AiTokenUsage {
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+}
+
+export interface DailyAiUsage {
+  date: string; // YYYY-MM-DD (local)
+  requests: number;
+  totalTokens: number;
+  lastTokens: number;
+  dailyLimit: number;
+}
+
 export interface GenerateAiCaptionParams {
   apiKey: string;
   objectUrl: string;

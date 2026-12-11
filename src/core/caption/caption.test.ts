@@ -12,9 +12,13 @@ import {
 import { inferMoodFromMetadata, pickOpeningLine } from './openingLines';
 import {
   DEFAULT_CAPTION_PREFERENCES,
+  DEFAULT_DAILY_AI_LIMIT,
   loadCaptionPreferences,
+  loadDailyAiUsage,
+  recordDailyAiUsage,
   rememberCustomHashtag,
   saveCaptionPreferences,
+  updateDailyAiLimit,
 } from './storage';
 
 const BASE_META: PhotoMetadata = {
@@ -240,5 +244,24 @@ describe('openingLines & caption storage', () => {
     expect(loaded.includeScanner).toBe(true);
     expect(loaded.mood).toBe('street');
     expect(loaded.customHashtags).toEqual(['#flkanalog']);
+  });
+
+  it('tracks daily AI requests/tokens, persists custom limit, and resets on a new day', () => {
+    const initial = loadDailyAiUsage('2026-12-11');
+    expect(initial.requests).toBe(0);
+    expect(initial.dailyLimit).toBe(DEFAULT_DAILY_AI_LIMIT);
+
+    const afterOne = recordDailyAiUsage(1350, '2026-12-11');
+    expect(afterOne.requests).toBe(1);
+    expect(afterOne.totalTokens).toBe(1350);
+    expect(afterOne.lastTokens).toBe(1350);
+
+    const withLimit = updateDailyAiLimit(30, '2026-12-11');
+    expect(withLimit.dailyLimit).toBe(30);
+
+    const nextDay = loadDailyAiUsage('2026-12-12');
+    expect(nextDay.requests).toBe(0);
+    expect(nextDay.totalTokens).toBe(0);
+    expect(nextDay.dailyLimit).toBe(30);
   });
 });

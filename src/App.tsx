@@ -347,6 +347,7 @@ export function App() {
                 <CaptionControls
                   draft={captionManager.draft}
                   prefs={captionManager.prefs}
+                  aiUsage={captionManager.aiUsage}
                   isGeneratingAi={captionManager.isGeneratingAi}
                   aiError={captionManager.aiError}
                   onChangeText={captionManager.setCaptionText}
@@ -357,6 +358,7 @@ export function App() {
                   onSelectMood={captionManager.setMood}
                   onChangeContextNote={captionManager.setContextNote}
                   onChangeGeminiKey={captionManager.setGeminiApiKey}
+                  onChangeDailyAiLimit={captionManager.setDailyAiLimit}
                   onShuffleOpeningLine={captionManager.shuffleOpeningLine}
                   onGenerateWithAi={() => void captionManager.generateWithAi()}
                   onResetFromExif={captionManager.resetFromExif}

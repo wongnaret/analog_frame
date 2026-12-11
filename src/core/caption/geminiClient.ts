@@ -2,7 +2,7 @@ import { loadImageElement } from '../export/exporter';
 import { formatFilmExposureDisplay } from '../presets/filmStocks';
 import { formatInstagramCaption } from './generator';
 import { buildDefaultHashtags, extractHashtagsFromText } from './hashtags';
-import type { GenerateAiCaptionParams } from './types';
+import type { AiTokenUsage, GenerateAiCaptionParams } from './types';
 
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
@@ -72,6 +72,7 @@ export interface AiCaptionResult {
   openingLine: string;
   openingLines: string[];
   hashtags: string[];
+  usage: AiTokenUsage | null;
 }
 
 export function parseGeminiCaptionResponse(rawText: string): {
@@ -228,6 +229,11 @@ export async function generateCaptionWithGemini({
   );
 
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new Error(
+        'Gemini rate limit reached (HTTP 429). Wait a moment or check your AI Studio quota.',
+      );
+    }
     let detail = `HTTP ${response.status}`;
     try {
       const errJson = (await response.json()) as { error?: { message?: string } };
@@ -242,7 +248,24 @@ export async function generateCaptionWithGemini({
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string }> };
     }>;
+    usageMetadata?: {
+      promptTokenCount?: number;
+      candidatesTokenCount?: number;
+      totalTokenCount?: number;
+    };
   };
+
+  const usageMeta = payload.usageMetadata;
+  const usage: AiTokenUsage | null = usageMeta
+    ? {
+        promptTokens: usageMeta.promptTokenCount ?? 0,
+        outputTokens: usageMeta.candidatesTokenCount ?? 0,
+        totalTokens:
+          usageMeta.totalTokenCount ??
+          (usageMeta.promptTokenCount ?? 0) +
+            (usageMeta.candidatesTokenCount ?? 0),
+      }
+    : null;
 
   const rawText =
     payload.candidates?.[0]?.content?.parts
@@ -276,5 +299,6 @@ export async function generateCaptionWithGemini({
     openingLine,
     openingLines,
     hashtags,
+    usage,
   };
 }

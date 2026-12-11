@@ -13,13 +13,17 @@ import {
 import { pickOpeningLine } from '../core/caption/openingLines';
 import {
   loadCaptionPreferences,
+  loadDailyAiUsage,
+  recordDailyAiUsage,
   rememberCustomHashtag,
   saveCaptionPreferences,
+  updateDailyAiLimit,
 } from '../core/caption/storage';
 import type {
   CaptionDraft,
   CaptionMoodId,
   CaptionPreferences,
+  DailyAiUsage,
 } from '../core/caption/types';
 import type { PhotoItem } from '../core/types';
 
@@ -63,8 +67,13 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
     loadCaptionPreferences(),
   );
   const [drafts, setDrafts] = useState<Record<string, CaptionDraft>>({});
+  const [aiUsage, setAiUsage] = useState<DailyAiUsage>(() => loadDailyAiUsage());
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  const setDailyAiLimit = useCallback((limit: number) => {
+    setAiUsage(updateDailyAiLimit(limit));
+  }, []);
 
   const updatePrefs = useCallback(
     (updater: (prev: CaptionPreferences) => CaptionPreferences) => {
@@ -383,6 +392,7 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
           isManuallyEdited: false,
         },
       }));
+      setAiUsage(recordDailyAiUsage(result.usage?.totalTokens ?? 0));
       trackAiCaptionGenerate({
         captureMode,
         hasContextNote,
@@ -405,6 +415,7 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
   return {
     prefs,
     draft: currentDraft,
+    aiUsage,
     isGeneratingAi,
     aiError,
     getCaptionForPhoto,
@@ -416,6 +427,7 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
     setMood,
     setContextNote,
     setGeminiApiKey,
+    setDailyAiLimit,
     shuffleOpeningLine,
     resetFromExif,
     generateWithAi,

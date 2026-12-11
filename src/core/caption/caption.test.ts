@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { PhotoMetadata } from '../types';
+import { parseGeminiCaptionResponse } from './geminiClient';
 import { formatInstagramCaption, syncHashtagsInCaptionText } from './generator';
 import {
   buildCameraHashtags,
@@ -193,6 +194,20 @@ describe('formatInstagramCaption & syncHashtagsInCaptionText', () => {
       hashtags: ['#35mmfilm'],
     });
     expect(pushedHp5).toContain('Film: Ilford HP5 Plus 400 (EI 1600 · Push +2)');
+  });
+
+  it('parses structured 4-variation Gemini JSON responses and strips code fences', () => {
+    const raw = '```json\n{"captions":["Yellow cabs queue beneath neon kanji along Yaowarat. Late afternoon haze softens the street.","Warm signage towers over slow traffic. A lone pedestrian walks into the glare.","Neon gold and green taxis crowd the narrow avenue.","Quiet movement beneath layers of red and gold street signs."],"hashtags":["#35mmfilm","#analogphotography","#prakticafx","#m42lens","#kodakvision3","#extra"]}\n```';
+    const parsed = parseGeminiCaptionResponse(raw);
+    expect(parsed.captions).toHaveLength(4);
+    expect(parsed.captions[0]).toContain('Yaowarat');
+    expect(parsed.hashtags).toEqual([
+      '#35mmfilm',
+      '#analogphotography',
+      '#prakticafx',
+      '#m42lens',
+      '#kodakvision3',
+    ]);
   });
 });
 

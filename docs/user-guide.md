@@ -48,7 +48,7 @@ Use the **-90° / +90° Rotate** buttons below the preview if a scan needs orien
 
 ### Step 5: Generate & Copy IG Caption (`Caption` Tab)
 - Open the **Caption** tab to review your auto-generated Instagram caption (`Camera`, `Lens` when filled, plus `Film` + up to 5 sharp analog hashtags in **Film** mode, or `Settings: <focal · aperture · shutter · ISO>` + 5 digital/camera hashtags in **Digital** mode, tailored to Instagram's 5-tag limit).
-- Toggle **Opening Line** *(default OFF)* to add a stoic/vintage English opening line, pick a **Vibe / Mood** (`Auto`, `Stoic`, `Light`, `Street`, `Mechanical`, `Night`, `B&W`), shuffle lines, or tap **Setup Gemini AI** / **How to get a key?** to follow the step-by-step Google AI Studio popup and enter a personal **Gemini API Key (BYOK)** (`Gemini 3.5 Flash-Lite`) to analyze the photo directly from your browser.
+- Toggle **Opening Line** *(default OFF)* to add a stoic/vintage English opening line, pick a **Vibe / Mood** (`Auto`, `Stoic`, `Light`, `Street`, `Mechanical`, `Night`, `B&W`), shuffle lines, or tap **Setup Gemini AI** / **How to get a key?** to follow the step-by-step Google AI Studio popup and enter a personal **Gemini API Key (BYOK)** (`Gemini 3.5 Flash-Lite`, sends a `1024px` preview and returns **4 photo-first storytelling caption variations** in a single call that you can cycle through instantly with **Next AI Line**).
 - Toggle **Include Scanner** *(default OFF)* if you want `Scanner:` included in the caption text.
 - Edit any text freely in the **Instagram Caption** textarea, click `×` on hashtag chips to remove tags, or add custom `#hashtags` (saved locally for quick reuse).
 - Tap **Copy IG Caption** (also available as a shortcut inside the **Export** tab).

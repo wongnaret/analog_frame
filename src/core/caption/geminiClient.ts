@@ -7,29 +7,43 @@ import type { GenerateAiCaptionParams } from './types';
 const GEMINI_ENDPOINT =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
-const SYSTEM_INSTRUCTION = `You are an AI assistant integrated into a film photography framing app for the Instagram account @flk.analog. Your task is to generate a minimalist, cool, and vintage-toned Instagram caption along with curated hashtags based on the user's photo and camera metadata.
+const AI_PREVIEW_MAX_SIDE = 1024;
+const AI_PREVIEW_JPEG_QUALITY = 0.82;
+const MAX_CACHED_IMAGES = 12;
+const encodedImageCache = new Map<string, string>();
 
-Tone & Style:
-- Mood: Stoic, cool, vintage, minimalist, and appreciative of mechanical/analog photography.
-- Language: English (concise and poetic, avoiding clichés, excessive emojis, or overly chatty remarks).
+const SYSTEM_INSTRUCTION = `You are an editorial photography caption writer for the minimalist Instagram account @flk.analog.
 
-Hashtag Selection Rules (Instagram max 5 hashtags — keep them sharp and high-signal):
+Core Approach (Photo-First):
+1. Look closely at the attached photograph FIRST: notice the actual subject, light, shadows, color palette, street/place details, textures, and quiet human moments.
+2. Express the atmosphere and story of what is genuinely in the image. Use camera, lens, film stock, and EI/push-pull metadata ONLY as subtle supporting tonal context (e.g. tungsten warmth, night grain, monochrome contrast) — never make the camera/film the main subject of the prose because the gear block already appears below.
+3. Write 4 distinct caption variations in English, each 1 to 2 concise sentences (max 25 words per variation).
+4. Tone: Stoic, understated, observant, poetic without melodrama. No emojis, no exclamation marks, no conversational filler.
+5. Strictly AVOID generic camera/film clichés such as: "silver halide", "vintage glass", "mechanical rhythm", "one frame at a time", "through the lens", "captured on film", "timeless", "frozen in time".
+
+Hashtag Selection Rules (Instagram max 5 hashtags — sharp and high-signal):
 1. Select AT MOST 5 hashtags total (never exceed 5).
 2. Film mode mix: 2 core analog tags (e.g. #35mmfilm #analogphotography) + 2 sharp camera/format tags (e.g. #pentax17 #halfframe, #nikonf3 #nikkorlens, #prakticafx #m42lens) + 1 specific film stock tag if provided (e.g. #ilfordhp5, #kodakvision3).
 3. Digital mode mix: 3 sharp photography/mood tags (e.g. #streetphotography #digitalphotography #lightandshadow) + 2 camera/brand tags (e.g. #sonya7cii #sonyalpha).
 
-Constraints:
-- Do NOT include conversational filler (e.g., "Here is your caption:"). Output ONLY the ready-to-copy caption block.
-- Keep the opening line grounded and understated (max 10 words, e.g. "Mechanical rhythm, captured on silver halide.", "Quiet light through vintage glass.", "Slowing down, one frame at a time.").`;
+Output Format:
+Return ONLY valid JSON with this exact shape:
+{
+  "captions": ["variation 1", "variation 2", "variation 3", "variation 4"],
+  "hashtags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"]
+}`;
 
 async function downscalePhotoToBase64Jpeg(
   objectUrl: string,
-  maxSide = 512,
+  maxSide = AI_PREVIEW_MAX_SIDE,
 ): Promise<string> {
+  const cached = encodedImageCache.get(objectUrl);
+  if (cached) return cached;
+
   const img = await loadImageElement(objectUrl);
   const ratio = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-  const width = Math.max(1, Math.round((img.naturalWidth || 512) * ratio));
-  const height = Math.max(1, Math.round((img.naturalHeight || 512) * ratio));
+  const width = Math.max(1, Math.round((img.naturalWidth || maxSide) * ratio));
+  const height = Math.max(1, Math.round((img.naturalHeight || maxSide) * ratio));
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -39,14 +53,80 @@ async function downscalePhotoToBase64Jpeg(
     throw new Error('Failed to prepare image for AI analysis');
   }
   ctx.drawImage(img, 0, 0, width, height);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-  return dataUrl.split(',')[1] ?? '';
+  const dataUrl = canvas.toDataURL('image/jpeg', AI_PREVIEW_JPEG_QUALITY);
+  const base64 = dataUrl.split(',')[1] ?? '';
+
+  if (base64) {
+    if (encodedImageCache.size >= MAX_CACHED_IMAGES) {
+      const oldestKey = encodedImageCache.keys().next().value;
+      if (oldestKey) encodedImageCache.delete(oldestKey);
+    }
+    encodedImageCache.set(objectUrl, base64);
+  }
+
+  return base64;
 }
 
 export interface AiCaptionResult {
   text: string;
   openingLine: string;
+  openingLines: string[];
   hashtags: string[];
+}
+
+export function parseGeminiCaptionResponse(rawText: string): {
+  captions: string[];
+  hashtags: string[];
+} {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    const parsed = JSON.parse(cleaned) as {
+      captions?: unknown;
+      hashtags?: unknown;
+    };
+    const captions = Array.isArray(parsed.captions)
+      ? parsed.captions
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(
+            (line) =>
+              Boolean(line) &&
+              !/^(Camera|Lens|Film|Scanner|Settings):/i.test(line) &&
+              !line.startsWith('#'),
+          )
+      : [];
+    const hashtags = Array.isArray(parsed.hashtags)
+      ? extractHashtagsFromText(
+          parsed.hashtags
+            .filter((item): item is string => typeof item === 'string')
+            .join(' '),
+        )
+      : extractHashtagsFromText(rawText);
+
+    if (captions.length > 0 || hashtags.length > 0) {
+      return {
+        captions: Array.from(new Set(captions)).slice(0, 4),
+        hashtags: hashtags.slice(0, 5),
+      };
+    }
+  } catch {
+    // Fall back to plain-text parsing below
+  }
+
+  const hashtags = extractHashtagsFromText(rawText).slice(0, 5);
+  const firstParagraph = rawText.split(/\n\s*\n/)[0]?.trim() ?? '';
+  const captions =
+    firstParagraph &&
+    !/^(Camera|Lens|Film|Scanner|Settings):/i.test(firstParagraph) &&
+    !firstParagraph.startsWith('#')
+      ? [firstParagraph]
+      : [];
+
+  return { captions, hashtags };
 }
 
 export async function generateCaptionWithGemini({
@@ -57,13 +137,17 @@ export async function generateCaptionWithGemini({
   contextNote,
   includeOpeningLine,
   includeScanner,
+  previousOpeningLines,
 }: GenerateAiCaptionParams): Promise<AiCaptionResult> {
   const cleanKey = apiKey.trim();
   if (!cleanKey) {
     throw new Error('Please enter your Gemini API key in AI Settings first.');
   }
 
-  const imageBase64 = await downscalePhotoToBase64Jpeg(objectUrl, 512);
+  const imageBase64 = await downscalePhotoToBase64Jpeg(
+    objectUrl,
+    AI_PREVIEW_MAX_SIDE,
+  );
 
   const isDigital = metadata.mode === 'digital';
   const digitalSettings = [
@@ -84,31 +168,33 @@ export async function generateCaptionWithGemini({
     ? `${metadata.filmStock.trim()}${filmExposure.captionFilmSuffix ? ` ${filmExposure.captionFilmSuffix}` : ''}`
     : 'Unknown';
 
-  const lines = isDigital
-    ? [
-      `Mode: Digital photography`,
-      `Camera: ${metadata.camera.trim() || 'Unknown'}`,
-      metadata.lens.trim() ? `Lens: ${metadata.lens.trim()}` : 'Lens: (omit line)',
-      digitalSettings ? `Settings: ${digitalSettings}` : '',
-      contextNote.trim() ? `Photo Context/Vibe: ${contextNote.trim()}` : '',
-      includeOpeningLine
-        ? 'Include 1 short minimalist opening line (max 10 words) matching the attached photo before the metadata block.'
-        : 'Omit the opening line; start directly with Camera:.',
-      'Use exactly 5 sharp digital/street/minimal photography hashtags (max 5, avoid 35mm film hashtags). Output ONLY the ready-to-copy Instagram caption block.',
-    ].filter(Boolean)
-    : [
-      `Camera: ${metadata.camera.trim() || 'Unknown'}`,
-      metadata.lens.trim() ? `Lens: ${metadata.lens.trim()}` : 'Lens: (omit line)',
-      `Film Stock: ${filmLine}`,
-      includeScanner && metadata.scanner?.trim()
-        ? `Scanner: ${metadata.scanner.trim()}`
-        : 'Scanner: (omit line)',
-      contextNote.trim() ? `Photo Context/Vibe: ${contextNote.trim()}` : '',
-      includeOpeningLine
-        ? 'Include 1 short evocative opening line (max 10 words) matching the attached photo before the metadata block.'
-        : 'Omit the opening line; start directly with Camera:.',
-      'Output ONLY the ready-to-copy Instagram caption block with up to 5 sharp hashtags on the final line (max 5).',
-    ].filter(Boolean);
+  const avoidList = (previousOpeningLines ?? [])
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+
+  const lines = [
+    'Analyze the attached photo first and write 4 distinct visual storytelling caption variations (1-2 concise English sentences each, max 25 words) grounded in what is actually visible in the frame.',
+    avoidList.length > 0
+      ? `Avoid repeating or paraphrasing these previous captions: ${avoidList.map((l) => `"${l}"`).join('; ')}`
+      : '',
+    contextNote.trim() ? `Photographer Context/Note: ${contextNote.trim()}` : '',
+    'Supporting Gear Context (do NOT make gear the focus of the prose):',
+    isDigital ? 'Mode: Digital photography' : 'Mode: Analog film photography',
+    `Camera: ${metadata.camera.trim() || 'Unknown'}`,
+    metadata.lens.trim() ? `Lens: ${metadata.lens.trim()}` : '',
+    isDigital
+      ? digitalSettings
+        ? `Settings: ${digitalSettings}`
+        : ''
+      : `Film Stock: ${filmLine}`,
+    !isDigital && includeScanner && metadata.scanner?.trim()
+      ? `Scanner: ${metadata.scanner.trim()}`
+      : '',
+    isDigital
+      ? 'Return JSON with 4 captions and up to 5 sharp digital/street photography hashtags (no 35mm film tags).'
+      : 'Return JSON with 4 captions and up to 5 sharp analog photography hashtags.',
+  ].filter(Boolean);
 
   const response = await fetch(
     `${GEMINI_ENDPOINT}?key=${encodeURIComponent(cleanKey)}`,
@@ -134,7 +220,8 @@ export async function generateCaptionWithGemini({
           },
         ],
         generationConfig: {
-          maxOutputTokens: 300,
+          maxOutputTokens: 600,
+          responseMimeType: 'application/json',
         },
       }),
     },
@@ -167,20 +254,15 @@ export async function generateCaptionWithGemini({
     throw new Error('Gemini returned an empty response.');
   }
 
-  const parsedHashtags = extractHashtagsFromText(rawText);
+  const parsed = parseGeminiCaptionResponse(rawText);
   const hashtags =
-    parsedHashtags.length >= 3
-      ? parsedHashtags.slice(0, 5)
+    parsed.hashtags.length >= 3
+      ? parsed.hashtags.slice(0, 5)
       : buildDefaultHashtags(metadata, templateId);
 
-  const firstParagraph = rawText.split(/\n\s*\n/)[0]?.trim() ?? '';
-  const looksLikeOpeningLine =
-    includeOpeningLine &&
-    Boolean(firstParagraph) &&
-    !/^(Camera|Lens|Film|Scanner|Settings):/i.test(firstParagraph) &&
-    !firstParagraph.startsWith('#');
+  const openingLines = includeOpeningLine ? parsed.captions : [];
+  const openingLine = openingLines[0] ?? '';
 
-  const openingLine = looksLikeOpeningLine ? firstParagraph : '';
   const normalizedText = formatInstagramCaption({
     openingLine,
     includeOpeningLine,
@@ -192,6 +274,7 @@ export async function generateCaptionWithGemini({
   return {
     text: normalizedText,
     openingLine,
+    openingLines,
     hashtags,
   };
 }

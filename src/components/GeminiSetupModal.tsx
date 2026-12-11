@@ -254,7 +254,7 @@ export function GeminiSetupModal({
             />
             <span>
               Your key stays strictly in your browser&apos;s{' '}
-              <code className="font-mono-tech">localStorage</code>. Only a 512px
+              <code className="font-mono-tech">localStorage</code>. Only a 1024px
               JPEG preview and gear specs are sent directly to Google Gemini.
             </span>
           </div>

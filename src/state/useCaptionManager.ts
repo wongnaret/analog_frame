@@ -48,6 +48,8 @@ function resolvePhotoDraft(
 
   return {
     openingLine,
+    aiOpeningLines: stored?.aiOpeningLines ?? [],
+    aiOpeningLineIndex: stored?.aiOpeningLineIndex ?? 0,
     hashtags,
     hasCustomHashtags: stored?.hasCustomHashtags ?? false,
     contextNote: stored?.contextNote ?? '',
@@ -264,6 +266,8 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
           [selectedPhoto.id]: {
             ...current,
             openingLine: nextLine,
+            aiOpeningLines: [],
+            aiOpeningLineIndex: 0,
             isManuallyEdited: false,
           },
         };
@@ -301,6 +305,19 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
     if (!selectedPhoto) return;
     setDrafts((prev) => {
       const current = resolvePhotoDraft(selectedPhoto, prefs, prev[selectedPhoto.id]);
+      if (current.aiOpeningLines.length > 1) {
+        const nextIndex =
+          (current.aiOpeningLineIndex + 1) % current.aiOpeningLines.length;
+        return {
+          ...prev,
+          [selectedPhoto.id]: {
+            ...current,
+            openingLine: current.aiOpeningLines[nextIndex],
+            aiOpeningLineIndex: nextIndex,
+            isManuallyEdited: false,
+          },
+        };
+      }
       const nextLine = pickOpeningLine(
         prefs.mood,
         selectedPhoto.metadata,
@@ -347,6 +364,10 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
         contextNote: current.contextNote,
         includeOpeningLine: prefs.includeOpeningLine,
         includeScanner: prefs.includeScanner,
+        previousOpeningLines:
+          current.aiOpeningLines.length > 0
+            ? current.aiOpeningLines
+            : undefined,
       });
 
       setDrafts((prev) => ({
@@ -354,6 +375,8 @@ export function useCaptionManager(selectedPhoto: PhotoItem | null) {
         [selectedPhoto.id]: {
           ...current,
           openingLine: result.openingLine || current.openingLine,
+          aiOpeningLines: result.openingLines,
+          aiOpeningLineIndex: 0,
           hashtags: result.hashtags,
           hasCustomHashtags: true,
           text: result.text,

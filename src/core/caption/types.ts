@@ -24,6 +24,8 @@ export interface CaptionPreferences {
 
 export interface CaptionDraft {
   openingLine: string;
+  aiOpeningLines: string[];
+  aiOpeningLineIndex: number;
   hashtags: string[];
   hasCustomHashtags: boolean;
   contextNote: string;
@@ -47,4 +49,5 @@ export interface GenerateAiCaptionParams {
   contextNote: string;
   includeOpeningLine: boolean;
   includeScanner: boolean;
+  previousOpeningLines?: string[];
 }

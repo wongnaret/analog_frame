@@ -253,7 +253,11 @@ export function CaptionControls({
               }}
             >
               <Shuffle className="h-3.5 w-3.5" />
-              <span>Shuffle Line</span>
+              <span>
+                {draft.aiOpeningLines.length > 1
+                  ? `Next AI Line (${draft.aiOpeningLineIndex + 1}/${draft.aiOpeningLines.length})`
+                  : 'Shuffle Line'}
+              </span>
             </button>
 
             <button
@@ -339,8 +343,8 @@ export function CaptionControls({
                 }}
               />
               <p className="mt-1.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                Stored only in your browser localStorage. Sends a 512px preview
-                directly to Gemini 3.5 Flash-Lite.
+                Stored only in your browser localStorage. Sends a 1024px preview
+                directly to Gemini 3.5 Flash-Lite (4 visual captions per request).
               </p>
             </div>
           )}

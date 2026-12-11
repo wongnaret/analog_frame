@@ -49,7 +49,9 @@ export interface PhotoMetadata {
   lens: string;
   scanner: string;
   filmStock: string;
+  boxIso: string;
   iso: string;
+  pushPull: string;
   focalLength: string;
   aperture: string;
   shutterSpeed: string;
@@ -83,7 +85,9 @@ export interface ExifDetectedFlags {
   lens: boolean;
   scanner: boolean;
   filmStock: boolean;
+  boxIso: boolean;
   iso: boolean;
+  pushPull: boolean;
   focalLength: boolean;
   aperture: boolean;
   shutterSpeed: boolean;

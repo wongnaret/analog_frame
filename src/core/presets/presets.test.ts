@@ -4,7 +4,13 @@ import {
   DEFAULT_ASPECT_RATIO_ID,
   getAspectRatioPreset,
 } from './aspectRatios';
-import { getFilmAccentColor, inferIsoFromFilmStock } from './filmStocks';
+import {
+  calculateFilmExposureDelta,
+  formatFilmExposureDisplay,
+  getFilmAccentColor,
+  inferIsoFromFilmStock,
+  normalizePushPull,
+} from './filmStocks';
 import { DEFAULT_MATTE_ID, getMattePalette } from './mattePalettes';
 import {
   loadGearHistory,
@@ -47,6 +53,50 @@ describe('filmStocks preset', () => {
     expect(getFilmAccentColor('Fujifilm C200')).toBe('#63B86A');
     expect(getFilmAccentColor('Ilford HP5 Plus 400')).toBe('#D6D4CE');
     expect(getFilmAccentColor('CineStill 800T')).toBe('#E86A42');
+  });
+
+  it('calculates stop delta and formats Box ISO / Shot EI / Push-Pull display', () => {
+    expect(normalizePushPull('Push +2')).toBe('+2');
+    expect(normalizePushPull('pull -1')).toBe('-1');
+    expect(normalizePushPull('Normal')).toBe('');
+
+    const delta500t = calculateFilmExposureDelta('500', '400');
+    expect(delta500t?.summary).toBe('Rated +1/3 stop over box');
+    expect(delta500t?.suggestedPushPull).toBe('');
+
+    const deltaPush2 = calculateFilmExposureDelta('400', '1600');
+    expect(deltaPush2?.summary).toBe('Rated 2 stops under box');
+    expect(deltaPush2?.suggestedPushPull).toBe('+2');
+
+    expect(
+      formatFilmExposureDisplay({ boxIso: '400', iso: '400', pushPull: '' }),
+    ).toEqual({
+      footerText: 'ISO: 400',
+      cardPrimaryLabel: 'ISO',
+      cardPrimaryValue: '400',
+      cardProcessValue: '',
+      captionFilmSuffix: '',
+    });
+
+    expect(
+      formatFilmExposureDisplay({ boxIso: '500', iso: '400', pushPull: '' }),
+    ).toEqual({
+      footerText: 'EI: 400 (BOX 500)',
+      cardPrimaryLabel: 'EI',
+      cardPrimaryValue: '400 (BOX 500)',
+      cardProcessValue: '',
+      captionFilmSuffix: '(EI 400)',
+    });
+
+    expect(
+      formatFilmExposureDisplay({ boxIso: '400', iso: '1600', pushPull: '+2' }),
+    ).toEqual({
+      footerText: 'EI: 1600 (PUSH +2)',
+      cardPrimaryLabel: 'EI',
+      cardPrimaryValue: '1600 (BOX 400)',
+      cardProcessValue: 'PUSH +2',
+      captionFilmSuffix: '(EI 1600 · Push +2)',
+    });
   });
 });
 

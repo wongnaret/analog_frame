@@ -50,3 +50,158 @@ export function getFilmAccentColor(filmStock: string): string {
   if (lower.includes('harman') || lower.includes('phoenix')) return '#E07A4B';
   return '#DFC99B';
 }
+
+export function normalizePushPull(raw: string | undefined): string {
+  const clean = (raw ?? '').trim();
+  if (!clean || /^(?:0|normal|box|n)$/i.test(clean)) {
+    return '';
+  }
+
+  const pushExplicit = /push/i.test(clean);
+  const pullExplicit = /pull/i.test(clean);
+  const numMatch = clean.match(/([+-]?\d+(?:\.\d+)?)/);
+  if (!numMatch) return '';
+
+  const num = Number.parseFloat(numMatch[1]);
+  if (!Number.isFinite(num) || num === 0) return '';
+
+  const absStr = Number.isInteger(Math.abs(num))
+    ? String(Math.abs(num))
+    : String(Number(Math.abs(num).toFixed(1)));
+
+  if (pullExplicit || num < 0) return `-${absStr}`;
+  if (pushExplicit || num > 0) return `+${absStr}`;
+  return '';
+}
+
+export function formatPushPullLabel(pushPull: string | undefined): string {
+  const norm = normalizePushPull(pushPull);
+  if (!norm) return '';
+  return norm.startsWith('-') ? `PULL ${norm}` : `PUSH ${norm}`;
+}
+
+export function formatPushPullTitleCase(pushPull: string | undefined): string {
+  const norm = normalizePushPull(pushPull);
+  if (!norm) return '';
+  return norm.startsWith('-') ? `Pull ${norm}` : `Push ${norm}`;
+}
+
+function formatThirdStopMagnitude(absStops: number): string {
+  const thirds = Math.round(absStops * 3);
+  const whole = Math.floor(thirds / 3);
+  const rem = thirds % 3;
+  if (whole === 0 && rem === 0) return '0';
+  const frac = rem === 1 ? '1/3' : rem === 2 ? '2/3' : '';
+  if (whole > 0 && frac) return `${whole} ${frac}`;
+  return whole > 0 ? String(whole) : frac;
+}
+
+export interface FilmExposureDelta {
+  stops: number; // positive = shot faster than box (underexposed at box -> needs Push), negative = overexposed
+  suggestedPushPull: string;
+  summary: string;
+}
+
+export function calculateFilmExposureDelta(
+  boxIsoRaw: string | undefined,
+  shotEiRaw: string | undefined,
+): FilmExposureDelta | null {
+  const box = Number.parseFloat((boxIsoRaw ?? '').trim());
+  const shot = Number.parseFloat((shotEiRaw ?? '').trim());
+  if (!Number.isFinite(box) || !Number.isFinite(shot) || box <= 0 || shot <= 0) {
+    return null;
+  }
+
+  const stops = Math.log2(shot / box);
+  if (Math.abs(stops) < 0.08) {
+    return {
+      stops: 0,
+      suggestedPushPull: '',
+      summary: 'At box speed',
+    };
+  }
+
+  const mag = formatThirdStopMagnitude(Math.abs(stops));
+  const stopUnit =
+    mag === '1' || mag === '1/3' || mag === '2/3' ? 'stop' : 'stops';
+  const rounded = Math.round(stops);
+  const suggestedPushPull =
+    Math.abs(stops) >= 0.75 && rounded !== 0
+      ? rounded > 0
+        ? `+${rounded}`
+        : String(rounded)
+      : '';
+
+  if (stops < 0) {
+    return {
+      stops,
+      suggestedPushPull,
+      summary: `Rated +${mag} ${stopUnit} over box`,
+    };
+  }
+
+  return {
+    stops,
+    suggestedPushPull,
+    summary: `Rated ${mag} ${stopUnit} under box`,
+  };
+}
+
+export interface FilmExposureDisplay {
+  footerText: string;
+  cardPrimaryLabel: 'ISO' | 'EI';
+  cardPrimaryValue: string;
+  cardProcessValue: string;
+  captionFilmSuffix: string;
+}
+
+export function formatFilmExposureDisplay(input: {
+  boxIso?: string;
+  iso?: string;
+  pushPull?: string;
+}): FilmExposureDisplay {
+  const shotEi = (input.iso ?? '').trim();
+  const boxIso = (input.boxIso ?? '').trim();
+  const pushPull = normalizePushPull(input.pushPull);
+  const pushPullUpper = formatPushPullLabel(pushPull);
+  const pushPullTitle = formatPushPullTitleCase(pushPull);
+  const isOffBox = Boolean(shotEi && boxIso && shotEi !== boxIso);
+
+  if (!isOffBox && !pushPull) {
+    return {
+      footerText: shotEi ? `ISO: ${shotEi}` : '',
+      cardPrimaryLabel: 'ISO',
+      cardPrimaryValue: shotEi || '—',
+      cardProcessValue: '',
+      captionFilmSuffix: '',
+    };
+  }
+
+  if (pushPull) {
+    const footerText = shotEi
+      ? `EI: ${shotEi} (${pushPullUpper})`
+      : pushPullUpper;
+    const cardPrimaryValue =
+      isOffBox && boxIso ? `${shotEi} (BOX ${boxIso})` : shotEi || '—';
+    const captionFilmSuffix = shotEi
+      ? `(EI ${shotEi} · ${pushPullTitle})`
+      : `(${pushPullTitle})`;
+
+    return {
+      footerText,
+      cardPrimaryLabel: 'EI',
+      cardPrimaryValue,
+      cardProcessValue: pushPullUpper,
+      captionFilmSuffix,
+    };
+  }
+
+  // Off box speed with Normal development (e.g. 500T rated at EI 400)
+  return {
+    footerText: `EI: ${shotEi} (BOX ${boxIso})`,
+    cardPrimaryLabel: 'EI',
+    cardPrimaryValue: `${shotEi} (BOX ${boxIso})`,
+    cardProcessValue: '',
+    captionFilmSuffix: `(EI ${shotEi})`,
+  };
+}

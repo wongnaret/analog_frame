@@ -1,5 +1,8 @@
 import { drawRotatedImage, fitRectInBox, getRotatedDimensions } from '../renderer/layout';
-import { getFilmAccentColor } from '../presets/filmStocks';
+import {
+  formatFilmExposureDisplay,
+  getFilmAccentColor,
+} from '../presets/filmStocks';
 import type { FrameTemplate } from './types';
 
 export const editorialCardTemplate: FrameTemplate = {
@@ -82,6 +85,12 @@ export const editorialCardTemplate: FrameTemplate = {
     cursorY += titleSize + 20 * scale;
 
     // 2-column spec rows (Left: film/exposure specs, Right: Camera / Lens / Scanner)
+    const filmExposure = formatFilmExposureDisplay({
+      boxIso: metadata.boxIso,
+      iso: metadata.iso,
+      pushPull: metadata.pushPull,
+    });
+
     const leftSpecs: Array<[string, string]> = isDigital
       ? [
           ['ISO', metadata.iso.trim() || '—'],
@@ -90,7 +99,10 @@ export const editorialCardTemplate: FrameTemplate = {
             : []),
         ]
       : [
-          ['ISO', metadata.iso.trim() || '—'],
+          [filmExposure.cardPrimaryLabel, filmExposure.cardPrimaryValue],
+          ...(filmExposure.cardProcessValue
+            ? ([['DEV', filmExposure.cardProcessValue]] as Array<[string, string]>)
+            : []),
           ...(visibility.showFrameNumber && metadata.frameNumber.trim()
             ? ([['FRAME', `#${metadata.frameNumber.trim()}`]] as Array<[string, string]>)
             : []),
@@ -129,7 +141,7 @@ export const editorialCardTemplate: FrameTemplate = {
     const rightColWidth = specWidth - leftColWidth - colGap;
     const rightColX = specLeft + leftColWidth + colGap;
 
-    const visibleLeft = leftSpecs.slice(0, 3);
+    const visibleLeft = leftSpecs.slice(0, 4);
     const visibleRight = rightSpecs.slice(0, 3);
     const totalRows = Math.max(visibleLeft.length, visibleRight.length);
 

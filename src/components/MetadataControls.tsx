@@ -1,12 +1,22 @@
 import { BookmarkPlus, CheckCircle2, Layers } from 'lucide-react';
 import {
+  calculateFilmExposureDelta,
   FILM_STOCK_PRESETS,
+  formatPushPullTitleCase,
   inferIsoFromFilmStock,
 } from '../core/presets/filmStocks';
 import type { GearHistory, PhotoItem, PhotoMetadata } from '../core/types';
 import { WatermarkField } from './WatermarkField';
 
 const DEFAULT_SCANNER_PRESETS = ['Noritsu HS-1800', 'Frontier SP-3000', 'Plustek 8200i'];
+const PUSH_PULL_OPTIONS = [
+  { value: '', label: 'Normal (Box)' },
+  { value: '+1', label: 'Push +1 stop' },
+  { value: '+2', label: 'Push +2 stops' },
+  { value: '+3', label: 'Push +3 stops' },
+  { value: '-1', label: 'Pull -1 stop' },
+  { value: '-2', label: 'Pull -2 stops' },
+];
 
 interface MetadataControlsProps {
   photo: PhotoItem;
@@ -37,14 +47,25 @@ export function MetadataControls({
 
   const handleFilmChange = (value: string) => {
     const inferred = inferIsoFromFilmStock(value);
-    if (inferred && !metadata.iso.trim()) {
-      onUpdateMetadata({ filmStock: value, iso: inferred });
+    const prevBox = (metadata.boxIso ?? '').trim();
+    const shouldSyncShotEi =
+      !metadata.iso.trim() || (prevBox !== '' && metadata.iso.trim() === prevBox);
+
+    if (inferred) {
+      onUpdateMetadata({
+        filmStock: value,
+        boxIso: inferred,
+        ...(shouldSyncShotEi ? { iso: inferred } : {}),
+      });
     } else {
       onUpdateMetadata({ filmStock: value });
     }
   };
 
   const isDigital = (metadata.mode ?? 'film') === 'digital';
+  const exposureDelta = !isDigital
+    ? calculateFilmExposureDelta(metadata.boxIso, metadata.iso)
+    : null;
 
   return (
     <div className="space-y-4">
@@ -295,9 +316,17 @@ export function MetadataControls({
                   onChange={(e) => {
                     if (e.target.value) {
                       const preset = FILM_STOCK_PRESETS.find((f) => f.name === e.target.value);
+                      const prevBox = (metadata.boxIso ?? '').trim();
+                      const shouldSyncShotEi =
+                        !metadata.iso.trim() ||
+                        (prevBox !== '' && metadata.iso.trim() === prevBox);
                       onUpdateMetadata({
                         filmStock: e.target.value,
-                        iso: preset ? preset.defaultIso : metadata.iso,
+                        boxIso: preset ? preset.defaultIso : metadata.boxIso,
+                        iso:
+                          preset && shouldSyncShotEi
+                            ? preset.defaultIso
+                            : metadata.iso,
                       });
                     }
                   }}
@@ -407,28 +436,147 @@ export function MetadataControls({
           </div>
         )}
 
-        <label className="block">
-          <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
-            <span>{isDigital ? 'ISO' : 'ISO / EI'}</span>
-            {exifDetected.iso && (
-              <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-amber)' }}>
-                EXIF
-              </span>
+        {!isDigital ? (
+          <div className="space-y-2 sm:col-span-2">
+            <div className="grid grid-cols-3 gap-2">
+              <label className="block">
+                <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Box ISO</span>
+                  {exifDetected.boxIso && (
+                    <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-amber)' }}>
+                      EXIF
+                    </span>
+                  )}
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={metadata.boxIso ?? ''}
+                  onChange={(e) => onUpdateMetadata({ boxIso: e.target.value })}
+                  placeholder="400"
+                  className="font-mono-tech w-full rounded-lg border px-2.5 py-2 text-xs outline-none focus:ring-1"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Shot EI</span>
+                  {exifDetected.iso && (
+                    <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-amber)' }}>
+                      EXIF
+                    </span>
+                  )}
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={metadata.iso}
+                  onChange={(e) => onUpdateMetadata({ iso: e.target.value })}
+                  placeholder="400"
+                  className="font-mono-tech w-full rounded-lg border px-2.5 py-2 text-xs outline-none focus:ring-1"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Push / Pull</span>
+                  {exifDetected.pushPull && (
+                    <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-amber)' }}>
+                      EXIF
+                    </span>
+                  )}
+                </span>
+                <select
+                  aria-label="Push or pull development"
+                  value={metadata.pushPull ?? ''}
+                  onChange={(e) => onUpdateMetadata({ pushPull: e.target.value })}
+                  className="font-mono-tech w-full rounded-lg border px-2 py-2 text-xs outline-none"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {PUSH_PULL_OPTIONS.map((opt) => (
+                    <option key={opt.value || 'normal'} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  {metadata.pushPull &&
+                    !PUSH_PULL_OPTIONS.some((o) => o.value === metadata.pushPull) && (
+                      <option value={metadata.pushPull}>
+                        {formatPushPullTitleCase(metadata.pushPull)}
+                      </option>
+                    )}
+                </select>
+              </label>
+            </div>
+
+            {exposureDelta && exposureDelta.stops !== 0 && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <span>
+                  {exposureDelta.summary}
+                  {!(metadata.pushPull ?? '') ? ' · Normal dev' : ` · ${formatPushPullTitleCase(metadata.pushPull)}`}
+                </span>
+                {exposureDelta.suggestedPushPull &&
+                  exposureDelta.suggestedPushPull !== (metadata.pushPull ?? '') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateMetadata({ pushPull: exposureDelta.suggestedPushPull })
+                      }
+                      className="font-mono-tech rounded border px-2 py-0.5 text-[10px] font-semibold transition hover:opacity-85"
+                      style={{
+                        backgroundColor: 'var(--accent-amber-soft)',
+                        borderColor: 'var(--accent-amber)',
+                        color: 'var(--accent-amber)',
+                      }}
+                    >
+                      Set {formatPushPullTitleCase(exposureDelta.suggestedPushPull)}
+                    </button>
+                  )}
+              </div>
             )}
-          </span>
-          <input
-            type="text"
-            inputMode="numeric"
-            value={metadata.iso}
-            onChange={(e) => onUpdateMetadata({ iso: e.target.value })}
-            placeholder="400"
-            className="font-mono-tech w-full rounded-lg border px-3 py-2 text-xs outline-none focus:ring-1"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          />
-        </label>
+          </div>
+        ) : (
+          <label className="block">
+            <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+              <span>ISO</span>
+              {exifDetected.iso && (
+                <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-amber)' }}>
+                  EXIF
+                </span>
+              )}
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={metadata.iso}
+              onChange={(e) => onUpdateMetadata({ iso: e.target.value })}
+              placeholder="400"
+              className="font-mono-tech w-full rounded-lg border px-3 py-2 text-xs outline-none focus:ring-1"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            />
+          </label>
+        )}
 
         <label className="block">
           <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider">

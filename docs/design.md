@@ -51,7 +51,7 @@ Every exported image combines two distinct visual layers inside an Instagram-exa
 
 ## 4. Metadata & Film Presets
 - **Capture Modes (`Film` | `Digital`)**: Auto-detected from EXIF (`Film` when `Film:`/`Scanner` markers exist or when no digital exposure/body markers are found; `Digital` when known digital models or electronic exposure telemetry `FocalLength` / `FNumber` / `ExposureTime` exist without film/scanner markers), with a manual toggle in the `Metadata` tab.
-- **Primary Fields (Film Mode)**: `Camera` (`Make` + `Model`), `Lens`, `Scanner` (defaults to `Noritsu HS-1800`), `Film Stock`, `ISO`.
+- **Primary Fields (Film Mode)**: `Camera` (`Make` + `Model`), `Lens`, `Scanner` (defaults to `Noritsu HS-1800`), `Film Stock`, `Box ISO`, `Shot EI`, and `Push / Pull` (`Normal`, `+1`..`+3`, `-1`..`-2`, with live stop-delta calculation & one-tap suggestion; displays `ISO: 400` at box speed, `EI: 400 (BOX 500)` when rated off-box with normal dev, or `EI: 1600 (PUSH +2)` + `DEV PUSH +2` on Editorial Card).
 - **Primary Fields (Digital Mode)**: `Camera`, `Lens`, `Focal` (`35mm`), `Aperture` (`f/1.4`), `Shutter` (`1/500s`), `ISO` (`Scanner`, `Film Stock`, and `Frame No.` are hidden).
 - **Optional Toggle Fields**: `Date`, `Artist`, `Frame No.` (Film mode), `Custom Caption`.
 - **EXIF Auto-Detection**: Automatically parses tags written by `fix_exif/fix_exif.ps1` (`Film: <stock> | EI: <iso>` inside `ImageDescription` / `UserComment` / `XMP:Description`) as well as standard camera EXIF.

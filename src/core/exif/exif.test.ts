@@ -38,7 +38,9 @@ describe('parseAnalogExif', () => {
       lens: true,
       scanner: false,
       filmStock: true,
+      boxIso: false,
       iso: true,
+      pushPull: false,
       focalLength: false,
       aperture: false,
       shutterSpeed: false,
@@ -175,10 +177,13 @@ describe('camera & film helpers', () => {
     expect(splitCameraMakeModel('Contax')).toEqual({ make: 'Contax', model: 'Contax' });
   });
 
-  it('formats Film + EI description string', () => {
+  it('formats Film + EI + Box + Process description string', () => {
     expect(buildExifFilmDescription('Kodak Portra 400', '400')).toBe(
       'Film: Kodak Portra 400 | EI: 400',
     );
+    expect(
+      buildExifFilmDescription('Ilford HP5 Plus 400', '1600', '400', '+2'),
+    ).toBe('Film: Ilford HP5 Plus 400 | EI: 1600 | Box: 400 | Process: Push +2');
   });
 
   it('extracts frame numbers from common scan filenames and increments sequentially', () => {
@@ -200,8 +205,10 @@ describe('writeExifToJpegDataUrl round-trip', () => {
       camera: 'Pentax 17',
       lens: '25mm F3.5',
       scanner: 'Frontier SP-3000',
-      filmStock: 'Kodak Portra 400',
-      iso: '400',
+      filmStock: 'Ilford HP5 Plus 400',
+      boxIso: '400',
+      iso: '1600',
+      pushPull: '+2',
       focalLength: '',
       aperture: '',
       shutterSpeed: '',
@@ -219,12 +226,16 @@ describe('writeExifToJpegDataUrl round-trip', () => {
       exif: true,
       userComment: true,
     });
-    const { metadata } = parseAnalogExif(parsedRaw as Record<string, unknown>);
+    const { metadata, detected } = parseAnalogExif(parsedRaw as Record<string, unknown>);
 
     expect(metadata.camera).toBe('Pentax 17');
     expect(metadata.lens).toBe('25mm F3.5');
-    expect(metadata.filmStock).toBe('Kodak Portra 400');
-    expect(metadata.iso).toBe('400');
+    expect(metadata.filmStock).toBe('Ilford HP5 Plus 400');
+    expect(metadata.boxIso).toBe('400');
+    expect(metadata.iso).toBe('1600');
+    expect(metadata.pushPull).toBe('+2');
+    expect(detected.boxIso).toBe(true);
+    expect(detected.pushPull).toBe(true);
     expect(metadata.date).toBe('2026-09-13');
     expect(metadata.exifDateTime).toBe('2026:09:13 17:42:00');
     expect(metadata.artist).toBe('Wongnaret');

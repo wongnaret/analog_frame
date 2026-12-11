@@ -42,7 +42,14 @@ export function writeExifToJpegDataUrl(
   }
 
   if (metadata.mode !== 'digital') {
-    const desc = toAsciiSafe(buildExifFilmDescription(metadata.filmStock, metadata.iso));
+    const desc = toAsciiSafe(
+      buildExifFilmDescription(
+        metadata.filmStock,
+        metadata.iso,
+        metadata.boxIso,
+        metadata.pushPull,
+      ),
+    );
     const safeFrame = toAsciiSafe(metadata.frameNumber).replace(/^#/, '');
     const userCommentParts = [desc, safeFrame ? `Frame: ${safeFrame}` : ''].filter(Boolean);
     if (desc) {

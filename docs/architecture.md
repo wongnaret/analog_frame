@@ -59,8 +59,10 @@ analog_frame/
 | `focalLength` | `FocalLength`, `FocalLengthIn35mmFormat` (formatted as `<n>mm`) | Preserved visually in Digital mode frames |
 | `aperture` | `FNumber`, `ApertureValue` (formatted as `f/<n>`) | Preserved visually in Digital mode frames |
 | `shutterSpeed` | `ExposureTime`, `ShutterSpeedValue` (formatted as `1/<n>s` or `<n>s`) | Preserved visually in Digital mode frames |
-| `filmStock` | `Film: <stock> \| EI: <iso>` parsed from `ImageDescription`, `UserComment`, `XMP:Description` | Film mode only: `0th.ImageDescription` & `Exif.UserComment` (`Film: <stock> \| EI: <iso> \| Frame: <no>`) |
-| `iso` | `EI` from `Film: ... \| EI: ...`, fallback to `ISO` / `ISOSpeedRatings` / `PhotographicSensitivity` | `Exif.ISOSpeedRatings` (integer) |
+| `filmStock` | `Film: <stock> \| EI: <iso> \| Box: <box> \| Process: <Push/Pull>` parsed from `ImageDescription`, `UserComment`, `XMP:Description` | Film mode only: `0th.ImageDescription` & `Exif.UserComment` (`Film: <stock> \| EI: <iso> \| Box: <box> \| Process: <Push/Pull> \| Frame: <no>`) |
+| `boxIso` | `Box: <box>` from comment, fallback to inferred speed from `filmStock` | Film mode only: included in `ImageDescription` / `UserComment` when different from Shot EI |
+| `iso` | `ISO` / `ISOSpeedRatings` / `PhotographicSensitivity`, fallback to `EI` from comment (represents Shot EI in Film mode) | `Exif.ISOSpeedRatings` (integer) & `EI:` in comment |
+| `pushPull` | `Process: Push +N / Pull -N` parsed from comment | Film mode only: included in `ImageDescription` / `UserComment` when set |
 | `frameNumber` | Film mode only: `ImageNumber` (`0x9211`), `FrameNumber`, `Frame: <no>` in comment, or lab-scan filename fallback | Film mode only: `0th.ImageNumber` (`0x9211`) & `Frame: <no>` in `Exif.UserComment` |
 | `date` / `exifDateTime` | `DateTimeOriginal`, `CreateDate`, `ModifyDate` (formatted in local wall-clock time to prevent UTC shifts) | `0th.DateTime`, `Exif.DateTimeOriginal`, `Exif.DateTimeDigitized` |
 | `artist` | `Artist`, `Copyright` | `0th.Artist`, `0th.Copyright` |

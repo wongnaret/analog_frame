@@ -6,7 +6,7 @@ If your lab scans do not contain camera or film metadata, you can tag an entire 
 1. Ensure `exiftool.exe` (and `exiftool_files/`) sits alongside `fix_exif.ps1` locally.
 2. Run in PowerShell:
    ```powershell
-   .\fix_exif\fix_exif.ps1 -FolderName "4140_ILFORD_HP5_Plus_400" -Date "2026-09-13" -Film "Ilford HP5 Plus 400" -ISO "400" -Camera "Pentax 17" -Lens "25mm F3.5"
+   .\fix_exif\fix_exif.ps1 -FolderName "4140_ILFORD_HP5_Plus_400" -Date "2026-09-13" -Film "Ilford HP5 Plus 400" -BoxISO "400" -ISO "1600" -PushPull "+2" -Camera "Pentax 17" -Lens "25mm F3.5"
    ```
 3. You can also skip `fix_exif.ps1` and enter or edit all metadata directly inside Analog Frame.
 
@@ -41,10 +41,10 @@ Use the **-90° / +90° Rotate** buttons below the preview if a scan needs orien
 
 ### Step 4: Review & Edit EXIF Metadata (`Metadata` Tab)
 - **Film / Digital Auto-Detection**: Analog Frame inspects EXIF tags on upload and switches automatically between **Film** mode (when `Film:` / scanner tags are found, or on EXIF-less lab scans) and **Digital** mode (when digital camera models or electronic exposure settings such as `FocalLength`, `FNumber`, and `ExposureTime` are present without film/scanner markers). You can manually switch between `Film` and `Digital` at any time via the **Capture Mode** toggle at the top of the `Metadata` tab.
-- **Film Mode Fields**: `Camera`, `Lens`, `Scanner` (defaults to `Noritsu HS-1800` in Film mode, with quick-pick presets such as `Noritsu HS-1800` and `Frontier SP-3000`), `Film Stock` (type freely or pick from the curated film dropdown), `ISO / EI`, `Frame No.`, `Shooting Date`, `Artist / Credit`, `Custom Caption`, and `Footer Watermark`.
-- **Digital Mode Fields**: `Camera`, `Lens`, `Focal` (e.g. `35mm`), `Aperture` (e.g. `f/1.4`), `Shutter` (e.g. `1/500s`), `ISO`, `Shooting Date`, `Artist / Credit`, `Custom Caption`, and `Footer Watermark` (`Scanner`, `Film Stock`, and `Frame No.` are hidden).
+- **Film Mode Fields**: `Camera`, `Lens`, `Scanner` (defaults to `Noritsu HS-1800` in Film mode, with quick-pick presets such as `Noritsu HS-1800` and `Frontier SP-3000`), `Film Stock` (type freely or pick from the curated film dropdown), `Box ISO`, `Shot EI`, `Push / Pull` (`Normal (Box)`, `+1`..`+3`, `-1`..`-2`, with live stop-difference calculation and an optional one-tap `Set Push/Pull` button), `Frame No.`, `Shooting Date`, `Artist / Credit`, `Custom Caption`, and `Footer Watermark`.
+- **Digital Mode Fields**: `Camera`, `Lens`, `Focal` (e.g. `35mm`), `Aperture` (e.g. `f/1.4`), `Shutter` (e.g. `1/500s`), `ISO`, `Shooting Date`, `Artist / Credit`, `Custom Caption`, and `Footer Watermark` (`Scanner`, `Film Stock`, `Box ISO`, `Push / Pull`, and `Frame No.` are hidden).
 - Previously used gear is saved locally in your browser (or tap **Save Gear** manually) as quick-pick chips under `Camera`, `Lens`, `Scanner`, and `Film Stock`.
-- Tap **Apply Gear to All** to copy `Capture Mode`, `Camera`, `Lens`, `Scanner`, `Film Stock`, `ISO`, and `Artist` across your whole batch while preserving each frame's individual date and frame number.
+- Tap **Apply Gear to All** to copy `Capture Mode`, `Camera`, `Lens`, `Scanner`, `Film Stock`, `Box ISO`, `Shot EI`, `Push / Pull`, and `Artist` across your whole batch while preserving each frame's individual date and frame number.
 
 ### Step 5: Generate & Copy IG Caption (`Caption` Tab)
 - Open the **Caption** tab to review your auto-generated Instagram caption (`Camera`, `Lens` when filled, plus `Film` + up to 5 sharp analog hashtags in **Film** mode, or `Settings: <focal · aperture · shutter · ISO>` + 5 digital/camera hashtags in **Digital** mode, tailored to Instagram's 5-tag limit).

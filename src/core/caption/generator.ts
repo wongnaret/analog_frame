@@ -1,3 +1,4 @@
+import { formatFilmExposureDisplay } from '../presets/filmStocks';
 import { normalizeHashtag } from './hashtags';
 import type { FormatCaptionParams } from './types';
 
@@ -33,7 +34,15 @@ export function formatInstagramCaption({
     }
   } else {
     if (metadata.filmStock.trim()) {
-      specLines.push(`Film: ${metadata.filmStock.trim()}`);
+      const exposure = formatFilmExposureDisplay({
+        boxIso: metadata.boxIso,
+        iso: metadata.iso,
+        pushPull: metadata.pushPull,
+      });
+      const filmSuffix = exposure.captionFilmSuffix
+        ? ` ${exposure.captionFilmSuffix}`
+        : '';
+      specLines.push(`Film: ${metadata.filmStock.trim()}${filmSuffix}`);
     }
     if (includeScanner && metadata.scanner?.trim()) {
       specLines.push(`Scanner: ${metadata.scanner.trim()}`);

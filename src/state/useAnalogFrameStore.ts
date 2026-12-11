@@ -144,10 +144,13 @@ export function useAnalogFrameStore() {
 
             const seqNum = String(startCount + i + 1).padStart(2, '0');
             const isFilmMode = exif.metadata.mode === 'film';
-            const inferredIso =
-              exif.metadata.iso ||
-              (isFilmMode ? inferIsoFromFilmStock(exif.metadata.filmStock) : '') ||
-              '';
+            const inferredStockIso = isFilmMode
+              ? inferIsoFromFilmStock(exif.metadata.filmStock)
+              : null;
+            const inferredIso = exif.metadata.iso || inferredStockIso || '';
+            const inferredBoxIso =
+              exif.metadata.boxIso ||
+              (isFilmMode ? inferredStockIso || inferredIso : '');
 
             loadedItems.push({
               id: createId(),
@@ -160,6 +163,7 @@ export function useAnalogFrameStore() {
               metadata: {
                 ...exif.metadata,
                 scanner: exif.metadata.scanner || (isFilmMode ? DEFAULT_SCANNER : ''),
+                boxIso: inferredBoxIso,
                 iso: inferredIso,
                 frameNumber: exif.metadata.frameNumber || (isFilmMode ? `${seqNum}A` : ''),
               },
@@ -358,7 +362,9 @@ export function useAnalogFrameStore() {
           lens: source.metadata.lens,
           scanner: source.metadata.scanner,
           filmStock: source.metadata.filmStock,
+          boxIso: source.metadata.boxIso,
           iso: source.metadata.iso,
+          pushPull: source.metadata.pushPull,
           artist: source.metadata.artist,
         },
       }));

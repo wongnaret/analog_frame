@@ -22,7 +22,9 @@ const BASE_META: PhotoMetadata = {
   lens: '25mm F3.5',
   scanner: 'Noritsu HS-1800',
   filmStock: 'Ilford HP5 Plus 400',
+  boxIso: '400',
   iso: '400',
+  pushPull: '',
   focalLength: '',
   aperture: '',
   shutterSpeed: '',
@@ -39,7 +41,9 @@ const DIGITAL_META: PhotoMetadata = {
   lens: 'FE 35mm F1.4 GM',
   scanner: '',
   filmStock: '',
+  boxIso: '',
   iso: '400',
+  pushPull: '',
   focalLength: '35mm',
   aperture: 'f/1.4',
   shutterSpeed: '1/500s',
@@ -157,6 +161,38 @@ describe('formatInstagramCaption & syncHashtagsInCaptionText', () => {
     expect(caption).toBe(
       `Camera: Sony A7C II\nLens: FE 35mm F1.4 GM\nSettings: 35mm · f/1.4 · 1/500s · ISO 400\n\n${tags.slice(0, 3).join(' ')}`,
     );
+  });
+
+  it('includes off-box Shot EI and Push/Pull process in Film caption line when applicable', () => {
+    const rated500t = formatInstagramCaption({
+      openingLine: '',
+      includeOpeningLine: false,
+      includeScanner: false,
+      metadata: {
+        ...BASE_META,
+        filmStock: 'Kodak Vision3 500T',
+        boxIso: '500',
+        iso: '400',
+        pushPull: '',
+      },
+      hashtags: ['#35mmfilm'],
+    });
+    expect(rated500t).toContain('Film: Kodak Vision3 500T (EI 400)');
+
+    const pushedHp5 = formatInstagramCaption({
+      openingLine: '',
+      includeOpeningLine: false,
+      includeScanner: false,
+      metadata: {
+        ...BASE_META,
+        filmStock: 'Ilford HP5 Plus 400',
+        boxIso: '400',
+        iso: '1600',
+        pushPull: '+2',
+      },
+      hashtags: ['#35mmfilm'],
+    });
+    expect(pushedHp5).toContain('Film: Ilford HP5 Plus 400 (EI 1600 · Push +2)');
   });
 });
 

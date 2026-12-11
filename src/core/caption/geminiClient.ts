@@ -1,4 +1,5 @@
 import { loadImageElement } from '../export/exporter';
+import { formatFilmExposureDisplay } from '../presets/filmStocks';
 import { formatInstagramCaption } from './generator';
 import { buildDefaultHashtags, extractHashtagsFromText } from './hashtags';
 import type { GenerateAiCaptionParams } from './types';
@@ -74,6 +75,15 @@ export async function generateCaptionWithGemini({
     .filter(Boolean)
     .join(' · ');
 
+  const filmExposure = formatFilmExposureDisplay({
+    boxIso: metadata.boxIso,
+    iso: metadata.iso,
+    pushPull: metadata.pushPull,
+  });
+  const filmLine = metadata.filmStock.trim()
+    ? `${metadata.filmStock.trim()}${filmExposure.captionFilmSuffix ? ` ${filmExposure.captionFilmSuffix}` : ''}`
+    : 'Unknown';
+
   const lines = isDigital
     ? [
       `Mode: Digital photography`,
@@ -89,7 +99,7 @@ export async function generateCaptionWithGemini({
     : [
       `Camera: ${metadata.camera.trim() || 'Unknown'}`,
       metadata.lens.trim() ? `Lens: ${metadata.lens.trim()}` : 'Lens: (omit line)',
-      `Film Stock: ${metadata.filmStock.trim() || 'Unknown'}`,
+      `Film Stock: ${filmLine}`,
       includeScanner && metadata.scanner?.trim()
         ? `Scanner: ${metadata.scanner.trim()}`
         : 'Scanner: (omit line)',

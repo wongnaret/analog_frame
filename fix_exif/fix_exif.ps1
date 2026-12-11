@@ -13,7 +13,13 @@ param (
     [string]$Film,
 
     [Parameter()]
+    [string]$BoxISO,
+
+    [Parameter()]
     [string]$ISO,
+
+    [Parameter()]
+    [string]$PushPull,
 
     [Parameter()]
     [string]$Camera,
@@ -103,7 +109,7 @@ if ($Date) {
 
 if (-not $Date) {
     do {
-        $dateInput = (Read-Host "[1/7] วันที่ถ่ายภาพ (Format: YYYY-MM-DD เช่น 2026-09-13)").Trim()
+        $dateInput = (Read-Host "[1/9] วันที่ถ่ายภาพ (Format: YYYY-MM-DD เช่น 2026-09-13)").Trim()
         $isValidDate = [datetime]::TryParseExact(
             $dateInput, 
             $dateFormats, 
@@ -133,7 +139,7 @@ if ($Time) {
 
 if (-not $Time) {
     do {
-        $timeInput = (Read-Host "[2/7] เวลาเริ่มต้นของรูปแรก (Format: HH:mm:ss หรือ HH:mm เช่น 14:30:00 | กด Enter เพื่อใช้ 12:00:00)").Trim()
+        $timeInput = (Read-Host "[2/9] เวลาเริ่มต้นของรูปแรก (Format: HH:mm:ss หรือ HH:mm เช่น 14:30:00 | กด Enter เพื่อใช้ 12:00:00)").Trim()
         if ([string]::IsNullOrWhiteSpace($timeInput)) {
             $parsedTime = [timespan]::FromHours(12)
             $isValidTime = $true
@@ -151,13 +157,37 @@ $startDate = $parsedDate.Date.Add($parsedTime)
 
 # [3] ฟิล์มที่ใช้
 $filmStock = if ($Film) { $Film.Trim() } else { 
-    (Read-Host "[3/7] รุ่นฟิล์ม (เช่น Ilford HP5 Plus 400, Kodak Gold 200, Kodak Vision3 250D)").Trim() 
+    (Read-Host "[3/9] รุ่นฟิล์ม (เช่น Ilford HP5 Plus 400, Kodak Vision3 500T)").Trim() 
 }
 
-# ตรวจสอบ ISO เริ่มต้นจากชื่อฟิล์ม (ถ้ามี)
-$defaultIso = if ($filmStock -match '\b(\d{2,4})\b') { $matches[1] } else { "400" }
+# ตรวจสอบ Box ISO เริ่มต้นจากชื่อฟิล์ม (ถ้ามี)
+$defaultBoxIso = if ($filmStock -match '\b(\d{2,4})\b') { $matches[1] } else { "400" }
 
-# [4] ISO / Exposure Index
+# [4] Box ISO ของฟิล์ม
+$boxIsoInput = if ($PSBoundParameters.ContainsKey('BoxISO')) { $BoxISO.Trim() } else { $null }
+if ($boxIsoInput -and ($boxIsoInput -notmatch '^\d+$')) {
+    Write-Host "   ค่า BoxISO จากพารามิเตอร์ไม่ถูกต้อง ($BoxISO) ต้องเป็นตัวเลข" -ForegroundColor Red
+    $boxIsoInput = $null
+}
+
+if ($null -eq $boxIsoInput) {
+    do {
+        $boxPrompt = if ($defaultBoxIso) {
+            "[4/9] Box ISO หน้ากล่องฟิล์ม (ค่าเริ่มต้น: $defaultBoxIso | กด Enter เพื่อใช้ค่านี้)"
+        } else {
+            "[4/9] Box ISO หน้ากล่องฟิล์ม (เช่น 400, 500)"
+        }
+        $boxIsoInput = (Read-Host $boxPrompt).Trim()
+        if ([string]::IsNullOrWhiteSpace($boxIsoInput) -and $defaultBoxIso) {
+            $boxIsoInput = $defaultBoxIso
+        }
+        if ($boxIsoInput -notmatch '^\d+$') {
+            Write-Host "   กรุณากรอกตัวเลข Box ISO เช่น 400" -ForegroundColor Red
+        }
+    } until ($boxIsoInput -match '^\d+$')
+}
+
+# [5] Shot EI (ISO ที่ตั้งถ่ายจริง)
 $isoInput = if ($ISO) { $ISO.Trim() } else { $null }
 
 if ($isoInput -and ($isoInput -notmatch '^\d+$')) {
@@ -167,24 +197,53 @@ if ($isoInput -and ($isoInput -notmatch '^\d+$')) {
 
 if (-not $isoInput) {
     do {
-        $isoPrompt = if ($defaultIso) {
-            "[4/7] ISO หรือ EI ที่ตั้งค่าถ่าย (ค่าเริ่มต้น: $defaultIso | กด Enter เพื่อใช้ค่านี้)"
-        } else {
-            "[4/7] ISO หรือ EI ที่ตั้งค่าถ่าย (เช่น 400, 200, 800)"
-        }
+        $isoPrompt = "[5/9] Shot EI / ISO ที่ตั้งถ่ายจริง (ค่าเริ่มต้น: $boxIsoInput | กด Enter หากถ่ายตรง Box Speed)"
         $isoInput = (Read-Host $isoPrompt).Trim()
-        if ([string]::IsNullOrWhiteSpace($isoInput) -and $defaultIso) {
-            $isoInput = $defaultIso
+        if ([string]::IsNullOrWhiteSpace($isoInput)) {
+            $isoInput = $boxIsoInput
         }
         if ($isoInput -notmatch '^\d+$') {
-            Write-Host "   กรุณากรอกตัวเลข ISO เช่น 400" -ForegroundColor Red
+            Write-Host "   กรุณากรอกตัวเลข EI / ISO เช่น 400 หรือ 1600" -ForegroundColor Red
         }
     } until ($isoInput -match '^\d+$')
 }
 
-# [5] กล้อง
+# คำนวณส่วนต่าง stop ระหว่าง Box ISO กับ Shot EI สำหรับแนะนำ Push/Pull
+$suggestedStopHint = ""
+$boxNum = [double]$boxIsoInput
+$shotNum = [double]$isoInput
+if ($boxNum -gt 0 -and $shotNum -gt 0 -and $boxNum -ne $shotNum) {
+    $evDelta = [math]::Log($shotNum / $boxNum, 2)
+    $roundedDelta = [math]::Round($evDelta, 2)
+    $hintDir = if ($evDelta -gt 0) { "under +$roundedDelta stop" } else { "over $roundedDelta stop" }
+    $suggestedStopHint = " | ต่างจาก Box: $hintDir"
+}
+
+# [6] Push / Pull ตอนล้าง
+function Normalize-PushPull {
+    param([string]$Raw)
+    $clean = if ($Raw) { $Raw.Trim() } else { "" }
+    if (-not $clean -or $clean -match '^(0|normal|box|n)$') { return "" }
+    $isPull = $clean -match 'pull'
+    if ($clean -match '([+-]?\d+(?:\.\d+)?)') {
+        $val = [double]$matches[1]
+        if ($val -eq 0) { return "" }
+        $absVal = [math]::Abs($val)
+        $absText = if ($absVal % 1 -eq 0) { [string][int]$absVal } else { [string][math]::Round($absVal, 1) }
+        if ($isPull -or $val -lt 0) { return "Pull -$absText" }
+        return "Push +$absText"
+    }
+    return ""
+}
+
+$pushPullRaw = if ($PSBoundParameters.ContainsKey('PushPull')) { $PushPull } else {
+    (Read-Host "[6/9] Push / Pull ตอนล้าง (เช่น +1, +2, -1 | กด Enter หากล้างปกติ Normal$suggestedStopHint)").Trim()
+}
+$processLabel = Normalize-PushPull -Raw $pushPullRaw
+
+# [7] กล้อง
 $cameraInput = if ($Camera) { $Camera.Trim() } else {
-    (Read-Host "[5/7] กล้องที่ใช้ (เช่น Pentax 17, Olympus OM-1, Leica M6)").Trim()
+    (Read-Host "[7/9] กล้องที่ใช้ (เช่น Pentax 17, Praktica FX, Leica M6)").Trim()
 }
 
 $cameraMake = ""
@@ -196,14 +255,14 @@ if ($cameraInput -match '^([^\s]+)\s+(.+)$') {
     $cameraMake = $cameraInput
 }
 
-# [6] เลนส์ (Optional)
+# [8] เลนส์ (Optional)
 $lens = if ($PSBoundParameters.ContainsKey('Lens')) { $Lens.Trim() } else {
-    (Read-Host "[6/7] เลนส์ที่ใช้ (เช่น 50mm f/1.8, 25mm F3.5 | กด Enter หากไม่ระบุ)").Trim()
+    (Read-Host "[8/9] เลนส์ที่ใช้ (เช่น 50mm f/1.8, 25mm F3.5 | กด Enter หากไม่ระบุ)").Trim()
 }
 
-# [7] ช่างภาพ / Artist (Optional)
+# [9] ช่างภาพ / Artist (Optional)
 $artist = if ($PSBoundParameters.ContainsKey('Artist')) { $Artist.Trim() } else {
-    (Read-Host "[7/7] ชื่อช่างภาพ / ลิขสิทธิ์ (กด Enter เพื่อข้าม)").Trim()
+    (Read-Host "[9/9] ชื่อช่างภาพ / ลิขสิทธิ์ (กด Enter เพื่อข้าม)").Trim()
 }
 
 # ค้นหาพาธ exiftool.exe
@@ -240,8 +299,13 @@ foreach ($file in $files) {
     if ($cameraModel) { $exifArgs += "-Model=$cameraModel" }
     if ($lens)        { $exifArgs += "-LensModel=$lens"; $exifArgs += "-Lens=$lens" }
     
-    if ($filmStock) {
-        $desc = "Film: $filmStock | EI: $isoInput"
+    if ($filmStock -or $processLabel -or ($boxIsoInput -and $boxIsoInput -ne $isoInput)) {
+        $descParts = @()
+        if ($filmStock) { $descParts += "Film: $filmStock" }
+        if ($isoInput) { $descParts += "EI: $isoInput" }
+        if ($boxIsoInput -and $boxIsoInput -ne $isoInput) { $descParts += "Box: $boxIsoInput" }
+        if ($processLabel) { $descParts += "Process: $processLabel" }
+        $desc = $descParts -join " | "
         $exifArgs += "-UserComment=$desc"
         $exifArgs += "-ImageDescription=$desc"
         $exifArgs += "-XMP:Description=$desc"

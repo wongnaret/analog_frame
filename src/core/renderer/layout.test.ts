@@ -48,7 +48,9 @@ describe('formatSplitFooterLines', () => {
         lens: '25mm F3.5',
         scanner: 'Frontier SP-3000',
         filmStock: 'Ilford HP5 Plus 400',
+        boxIso: '400',
         iso: '400',
+        pushPull: '',
         focalLength: '',
         aperture: '',
         shutterSpeed: '',
@@ -83,7 +85,9 @@ describe('formatSplitFooterLines', () => {
         lens: '50mm f/1.8',
         scanner: '',
         filmStock: 'Kodak Portra 400',
+        boxIso: '400',
         iso: '400',
+        pushPull: '',
         focalLength: '',
         aperture: '',
         shutterSpeed: '',
@@ -118,7 +122,9 @@ describe('formatSplitFooterLines', () => {
         lens: 'FE 35mm F1.4 GM',
         scanner: '',
         filmStock: '',
+        boxIso: '',
         iso: '400',
+        pushPull: '',
         focalLength: '35mm',
         aperture: 'f/1.4',
         shutterSpeed: '1/500s',
@@ -143,5 +149,65 @@ describe('formatSplitFooterLines', () => {
     expect(lines.rightPrimary).toBe('35MM  ·  F/1.4  ·  1/500S');
     expect(lines.rightSecondary).toBe('ISO: 400');
     expect(lines.captionLine).toBe('Blue hour');
+  });
+
+  it('formats off-box EI and Push/Pull process cleanly on film frames', () => {
+    const offBoxNormal = formatSplitFooterLines(
+      {
+        mode: 'film',
+        camera: 'Praktica FX',
+        lens: '50mm f/2.8',
+        scanner: 'Noritsu HS-1800',
+        filmStock: 'Kodak Vision3 500T',
+        boxIso: '500',
+        iso: '400',
+        pushPull: '',
+        focalLength: '',
+        aperture: '',
+        shutterSpeed: '',
+        date: '',
+        exifDateTime: '',
+        artist: '',
+        frameNumber: '',
+        caption: '',
+      },
+      {
+        showDate: false,
+        showArtist: false,
+        showFrameNumber: false,
+        showCaption: false,
+        showWatermark: true,
+      },
+    );
+    expect(offBoxNormal.rightSecondary).toBe('EI: 400 (BOX 500)');
+
+    const pushed = formatSplitFooterLines(
+      {
+        mode: 'film',
+        camera: 'Nikon F3',
+        lens: '35mm f/2',
+        scanner: 'Noritsu HS-1800',
+        filmStock: 'Ilford HP5 Plus 400',
+        boxIso: '400',
+        iso: '1600',
+        pushPull: '+2',
+        focalLength: '',
+        aperture: '',
+        shutterSpeed: '',
+        date: '',
+        exifDateTime: '',
+        artist: '',
+        frameNumber: '',
+        caption: '',
+      },
+      {
+        showDate: false,
+        showArtist: false,
+        showFrameNumber: false,
+        showCaption: false,
+        showWatermark: true,
+      },
+    );
+    expect(pushed.rightSecondary).toBe('EI: 1600 (PUSH +2)');
   });
 });

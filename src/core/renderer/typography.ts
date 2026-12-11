@@ -1,3 +1,4 @@
+import { formatFilmExposureDisplay } from '../presets/filmStocks';
 import type { MattePalette, MetadataVisibility, PhotoMetadata } from '../types';
 import type { Rect } from './layout';
 
@@ -68,9 +69,11 @@ export function formatSplitFooterLines(
   const rightPrimary = metadata.filmStock.trim()
     ? `FILM: ${metadata.filmStock.trim().toUpperCase()}`
     : '';
-  const rightSecondary = metadata.iso.trim()
-    ? `ISO: ${metadata.iso.trim()}`
-    : '';
+  const rightSecondary = formatFilmExposureDisplay({
+    boxIso: metadata.boxIso,
+    iso: metadata.iso,
+    pushPull: metadata.pushPull,
+  }).footerText;
 
   return {
     leftPrimary,

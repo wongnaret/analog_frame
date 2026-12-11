@@ -1,3 +1,8 @@
+import {
+  formatPushPullTitleCase,
+  inferIsoFromFilmStock,
+  normalizePushPull,
+} from '../presets/filmStocks';
 import type { ExifDetectedFlags, PhotoMetadata, PhotoMode } from '../types';
 
 export interface ParsedExifResult {
@@ -94,17 +99,25 @@ function combineCameraName(makeRaw: unknown, modelRaw: unknown): string {
 function parseFilmAndEiFromText(text: string): {
   filmStock: string;
   ei: string;
+  boxIso: string;
+  pushPull: string;
   frameNumber: string;
 } {
-  if (!text) return { filmStock: '', ei: '', frameNumber: '' };
+  if (!text) {
+    return { filmStock: '', ei: '', boxIso: '', pushPull: '', frameNumber: '' };
+  }
 
   const filmMatch = text.match(/Film:\s*([^|\r\n]+)/i);
   const eiMatch = text.match(/\bEI:\s*(\d+)/i);
+  const boxMatch = text.match(/\bBox:\s*(\d+)/i);
+  const processMatch = text.match(/\bProcess:\s*([^|\r\n]+)/i);
   const frameMatch = text.match(/\bFrame:\s*#?(\d{1,3}[A-Z]?)\b/i);
 
   return {
     filmStock: filmMatch ? filmMatch[1].trim() : '',
     ei: eiMatch ? eiMatch[1].trim() : '',
+    boxIso: boxMatch ? boxMatch[1].trim() : '',
+    pushPull: processMatch ? normalizePushPull(processMatch[1]) : '',
     frameNumber: frameMatch ? frameMatch[1].trim().toUpperCase() : '',
   };
 }
@@ -183,13 +196,23 @@ export function splitCameraMakeModel(camera: string): { make: string; model: str
   return { make: trimmed, model: trimmed };
 }
 
-export function buildExifFilmDescription(filmStock: string, iso: string): string {
+export function buildExifFilmDescription(
+  filmStock: string,
+  iso: string,
+  boxIso?: string,
+  pushPull?: string,
+): string {
+  const parts: string[] = [];
   const cleanFilm = filmStock.trim();
   const cleanIso = iso.trim();
-  if (cleanFilm && cleanIso) return `Film: ${cleanFilm} | EI: ${cleanIso}`;
-  if (cleanFilm) return `Film: ${cleanFilm}`;
-  if (cleanIso) return `EI: ${cleanIso}`;
-  return '';
+  const cleanBox = (boxIso ?? '').trim();
+  const processLabel = formatPushPullTitleCase(pushPull);
+
+  if (cleanFilm) parts.push(`Film: ${cleanFilm}`);
+  if (cleanIso) parts.push(`EI: ${cleanIso}`);
+  if (cleanBox && cleanBox !== cleanIso) parts.push(`Box: ${cleanBox}`);
+  if (processLabel) parts.push(`Process: ${processLabel}`);
+  return parts.join(' | ');
 }
 
 export const DEFAULT_SCANNER = 'Noritsu HS-1800';
@@ -333,11 +356,15 @@ export function parseAnalogExif(
 
   let filmStock = '';
   let eiFromText = '';
+  let boxFromText = '';
+  let pushPullFromText = '';
   let frameFromText = '';
   for (const candidate of descriptionCandidates) {
     const parsed = parseFilmAndEiFromText(candidate);
     if (parsed.filmStock && !filmStock) filmStock = parsed.filmStock;
     if (parsed.ei && !eiFromText) eiFromText = parsed.ei;
+    if (parsed.boxIso && !boxFromText) boxFromText = parsed.boxIso;
+    if (parsed.pushPull && !pushPullFromText) pushPullFromText = parsed.pushPull;
     if (parsed.frameNumber && !frameFromText) frameFromText = parsed.frameNumber;
   }
 
@@ -369,6 +396,9 @@ export function parseAnalogExif(
     data.PhotographicSensitivity ??
     data.iso;
   const isoValue = cleanString(Array.isArray(rawIso) ? rawIso[0] : rawIso) || eiFromText;
+  const boxIsoValue =
+    boxFromText ||
+    (mode === 'film' ? inferIsoFromFilmStock(filmStock) ?? '' : '');
 
   const { date, exifDateTime } = formatExifDate(
     data.DateTimeOriginal ?? data.CreateDate ?? data.ModifyDate ?? data.DateTime,
@@ -383,7 +413,9 @@ export function parseAnalogExif(
       lens,
       scanner,
       filmStock,
+      boxIso: boxIsoValue,
       iso: isoValue,
+      pushPull: pushPullFromText,
       focalLength,
       aperture,
       shutterSpeed,
@@ -398,7 +430,9 @@ export function parseAnalogExif(
       lens: Boolean(lens),
       scanner: Boolean(scanner),
       filmStock: Boolean(filmStock),
+      boxIso: Boolean(boxFromText),
       iso: Boolean(isoValue),
+      pushPull: Boolean(pushPullFromText),
       focalLength: Boolean(focalLength),
       aperture: Boolean(aperture),
       shutterSpeed: Boolean(shutterSpeed),

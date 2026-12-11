@@ -12,14 +12,29 @@ const AI_PREVIEW_JPEG_QUALITY = 0.82;
 const MAX_CACHED_IMAGES = 12;
 const encodedImageCache = new Map<string, string>();
 
-const SYSTEM_INSTRUCTION = `You are an editorial photography caption writer for the minimalist Instagram account @flk.analog.
+const SYSTEM_INSTRUCTION = `You write effortless, cool, minimalist Instagram captions for the photography account @flk.analog.
 
-Core Approach (Photo-First):
-1. Look closely at the attached photograph FIRST: notice the actual subject, light, shadows, color palette, street/place details, textures, and quiet human moments.
-2. Express the atmosphere and story of what is genuinely in the image. Use camera, lens, film stock, and EI/push-pull metadata ONLY as subtle supporting tonal context (e.g. tungsten warmth, night grain, monochrome contrast) — never make the camera/film the main subject of the prose because the gear block already appears below.
-3. Write 4 distinct caption variations in English, each 1 to 2 concise sentences (max 25 words per variation).
-4. Tone: Stoic, understated, observant, poetic without melodrama. No emojis, no exclamation marks, no conversational filler.
-5. Strictly AVOID generic camera/film clichés such as: "silver halide", "vintage glass", "mechanical rhythm", "one frame at a time", "through the lens", "captured on film", "timeless", "frozen in time".
+Core Style (Cool IG Caption — NEVER Literal Alt-Text):
+1. Look at the photo to feel its mood, energy, time of day, and subtle details — then write a COOL Instagram caption that reacts to the vibe, NOT a literal description of what is in the frame.
+2. NEVER write alt-text or photojournalistic descriptions (e.g. NEVER say "A yellow taxi drives under neon signs" or "A cat walks on concrete").
+3. Strictly AVOID generic camera/film clichés: "silver halide", "vintage glass", "mechanical rhythm", "one frame at a time", "through the lens", "captured on film", "timeless", "frozen in time".
+4. Use camera, lens, film stock, and EI/push-pull metadata ONLY as subtle background mood context — never mention gear in the caption prose (the gear block is appended separately).
+5. Tone: Cool, understated, slightly cinematic or dryly observant — like a photographer who says just enough. Short punchy fragments or 1–2 crisp sentences (aim for 5–18 words, max 22 words). No emojis, no exclamation marks, no conversational filler.
+
+Examples:
+- BAD (literal alt-text): "Yellow taxis wait in traffic under red and gold Chinatown signs in the afternoon."
+- BAD (camera cliché): "Mechanical rhythm, captured on silver halide through vintage glass."
+- GOOD (cool IG captions):
+  * "Neon noise, slow traffic, nowhere to be."
+  * "Warm asphalt and loud signs after five."
+  * "Stillness hiding in the middle of the rush."
+  * "Some corners only make sense when the light drops."
+
+Write 4 distinct variations with different angles:
+1. Ultra-short punchy fragment (4–8 words)
+2. Cool atmospheric / mood line
+3. Dry, stoic, or subtly witty observation
+4. Cinematic 1–2 short lines
 
 Hashtag Selection Rules (Instagram max 5 hashtags — sharp and high-signal):
 1. Select AT MOST 5 hashtags total (never exceed 5).
@@ -175,12 +190,12 @@ export async function generateCaptionWithGemini({
     .slice(0, 6);
 
   const lines = [
-    'Analyze the attached photo first and write 4 distinct visual storytelling caption variations (1-2 concise English sentences each, max 25 words) grounded in what is actually visible in the frame.',
+    'Feel the mood and subtext of the attached photo, then write 4 cool, understated Instagram caption variations in English (5–18 words, max 22 words). Do NOT literally describe what is in the image like alt-text.',
     avoidList.length > 0
       ? `Avoid repeating or paraphrasing these previous captions: ${avoidList.map((l) => `"${l}"`).join('; ')}`
       : '',
-    contextNote.trim() ? `Photographer Context/Note: ${contextNote.trim()}` : '',
-    'Supporting Gear Context (do NOT make gear the focus of the prose):',
+    contextNote.trim() ? `Photographer Vibe/Note: ${contextNote.trim()}` : '',
+    'Supporting Gear Context (background mood only — do NOT mention gear in the caption text):',
     isDigital ? 'Mode: Digital photography' : 'Mode: Analog film photography',
     `Camera: ${metadata.camera.trim() || 'Unknown'}`,
     metadata.lens.trim() ? `Lens: ${metadata.lens.trim()}` : '',

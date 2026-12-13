@@ -42,40 +42,94 @@ param (
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { $PWD.Path }
+$targetPath = $null
 
-if (-not $FolderName) {
-    Write-Host "`n=== Select Photo Folder ===" -ForegroundColor Cyan
-
-    $subDirs = @(Get-ChildItem -LiteralPath $scriptDir -Directory |
-        Where-Object { $_.Name -ne 'exiftool_files' } |
-        Select-Object -ExpandProperty Name)
-    if ($subDirs.Count -gt 0) {
-        Write-Host "Folders found here:" -ForegroundColor Gray
-        foreach ($dirName in $subDirs) {
-            Write-Host "  - $dirName" -ForegroundColor Gray
-        }
-        Write-Host ""
+if ($FolderName) {
+    $cleanFolder = $FolderName.Trim().Trim('"', "'").TrimEnd('\', '/')
+    if ([System.IO.Path]::IsPathRooted($cleanFolder) -and (Test-Path -LiteralPath $cleanFolder)) {
+        $targetPath = (Get-Item -LiteralPath $cleanFolder).FullName
+    } elseif (Test-Path -LiteralPath (Join-Path $scriptDir $cleanFolder)) {
+        $targetPath = (Get-Item -LiteralPath (Join-Path $scriptDir $cleanFolder)).FullName
+    } elseif (Test-Path -LiteralPath (Join-Path $PWD.Path $cleanFolder)) {
+        $targetPath = (Get-Item -LiteralPath (Join-Path $PWD.Path $cleanFolder)).FullName
+    } else {
+        Write-Host "[Error] Folder not found: $FolderName" -ForegroundColor Red
+        exit 1
     }
-
-    $FolderName = Read-Host "Enter subfolder name (e.g. 4140_ILFORD_HP5_Plus_400)"
-}
-
-if ([string]::IsNullOrWhiteSpace($FolderName)) {
-    Write-Host "[Error] No folder specified." -ForegroundColor Red
-    exit 1
-}
-
-$cleanFolder = $FolderName.Trim().Trim('"', "'").TrimEnd('\', '/')
-
-if ([System.IO.Path]::IsPathRooted($cleanFolder) -and (Test-Path -LiteralPath $cleanFolder)) {
-    $targetPath = (Get-Item -LiteralPath $cleanFolder).FullName
-} elseif (Test-Path -LiteralPath (Join-Path $scriptDir $cleanFolder)) {
-    $targetPath = (Get-Item -LiteralPath (Join-Path $scriptDir $cleanFolder)).FullName
-} elseif (Test-Path -LiteralPath (Join-Path $PWD.Path $cleanFolder)) {
-    $targetPath = (Get-Item -LiteralPath (Join-Path $PWD.Path $cleanFolder)).FullName
 } else {
-    Write-Host "[Error] Folder not found: $FolderName" -ForegroundColor Red
-    exit 1
+    $currentDir = (Get-Item -LiteralPath $scriptDir).FullName
+
+    while ($true) {
+        $directImages = @(Get-ChildItem -LiteralPath $currentDir -File |
+            Where-Object { $_.Extension -match '^\.(jpe?g|png|tiff?)$' })
+        $subDirs = @(Get-ChildItem -LiteralPath $currentDir -Directory |
+            Where-Object { $_.Name -ne 'exiftool_files' } |
+            Sort-Object Name)
+
+        Write-Host "`n=== Select Photo Folder ===" -ForegroundColor Cyan
+        Write-Host "Current: $currentDir ($($directImages.Count) image(s) here)" -ForegroundColor White
+
+        if ($subDirs.Count -eq 0) {
+            if ($directImages.Count -gt 0) {
+                $targetPath = $currentDir
+                break
+            }
+            Write-Host "No subfolders or images in this folder." -ForegroundColor Yellow
+            $choice = (Read-Host "Type '..' to go up, enter a folder path, or 'q' to quit").Trim()
+        } else {
+            Write-Host "Subfolders:" -ForegroundColor Gray
+            for ($i = 0; $i -lt $subDirs.Count; $i++) {
+                Write-Host "  [$($i + 1)] $($subDirs[$i].Name)" -ForegroundColor Gray
+            }
+            Write-Host ""
+            $canUseHere = ($directImages.Count -gt 0)
+            $hereHint = if ($canUseHere) { "Enter/0 = use current folder ($($directImages.Count) img), " } else { "" }
+            $choice = (Read-Host "${hereHint}1-$($subDirs.Count) or name = open subfolder, '..' = up, 'q' = quit").Trim()
+        }
+
+        if ($choice -eq 'q' -or $choice -eq 'Q') {
+            Write-Host "Cancelled." -ForegroundColor Yellow
+            exit 0
+        }
+
+        if ([string]::IsNullOrWhiteSpace($choice) -or $choice -eq '0' -or $choice -eq '.') {
+            if ($directImages.Count -gt 0) {
+                $targetPath = $currentDir
+                break
+            }
+            Write-Host "   No image files directly in this folder. Please select a subfolder." -ForegroundColor Yellow
+            continue
+        }
+
+        if ($choice -eq '..') {
+            $parent = Split-Path -Path $currentDir -Parent
+            if ($parent -and (Test-Path -LiteralPath $parent)) {
+                $currentDir = (Get-Item -LiteralPath $parent).FullName
+            } else {
+                Write-Host "   Already at drive root." -ForegroundColor Yellow
+            }
+            continue
+        }
+
+        $parsedIdx = 0
+        if ([int]::TryParse($choice, [ref]$parsedIdx) -and $parsedIdx -ge 1 -and $parsedIdx -le $subDirs.Count) {
+            $currentDir = $subDirs[$parsedIdx - 1].FullName
+            continue
+        }
+
+        $cleanChoice = $choice.Trim('"', "'").TrimEnd('\', '/')
+        if ([System.IO.Path]::IsPathRooted($cleanChoice) -and (Test-Path -LiteralPath $cleanChoice -PathType Container)) {
+            $currentDir = (Get-Item -LiteralPath $cleanChoice).FullName
+            continue
+        }
+        $childCandidate = Join-Path $currentDir $cleanChoice
+        if (Test-Path -LiteralPath $childCandidate -PathType Container) {
+            $currentDir = (Get-Item -LiteralPath $childCandidate).FullName
+            continue
+        }
+
+        Write-Host "   Folder not found: $choice" -ForegroundColor Red
+    }
 }
 
 $files = @(Get-ChildItem -LiteralPath $targetPath -File |

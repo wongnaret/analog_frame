@@ -231,7 +231,7 @@ export function buildExifFilmDescription(
 export const DEFAULT_SCANNER = 'Noritsu HS-1800';
 
 const KNOWN_SCANNER_PATTERN =
-  /noritsu|frontier|sp-?3000|sp-?2000|sp-?500|ez controller|qss|pakon|plustek|coolscan|flextight|imacon|epson|silverfast|vuescan/i;
+  /noritsu|frontier|sp-?3000|sp-?2000|sp-?500|ez controller|qss|pakon|plustek|coolscan|flextight|imacon|hasselblad|epson|silverfast|vuescan|dslr|camera scan|valoi|negative supply/i;
 
 const NORITSU_GENERIC_PATTERN =
   /(?:^|\b)(?:ez controller|noritsu(?:\s+koki)?)(?:\b|$)/i;

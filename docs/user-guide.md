@@ -6,7 +6,7 @@ If your lab scans do not contain camera or film metadata, you can tag an entire 
 1. Ensure `exiftool.exe` (and `exiftool_files/`) sits alongside `fix_exif.ps1` locally.
 2. Run in PowerShell:
    ```powershell
-   .\fix_exif\fix_exif.ps1 -FolderName "4140_VISION3_250D_AHU" -Date "2026-09-13" -Film "Kodak Vision3 250D AHU" -BoxISO "250" -ISO "250" -DevProcess "ECN-2" -Camera "Pentax 17" -Lens "25mm F3.5"
+   .\fix_exif\fix_exif.ps1 -FolderName "4140_VISION3_250D_AHU" -Date "2026-09-13" -Film "Kodak Vision3 250D AHU" -BoxISO "250" -ISO "250" -DevProcess "ECN-2" -Camera "Pentax 17" -Lens "25mm F3.5" -Scanner "Noritsu HS-1800"
    ```
 3. You can also skip `fix_exif.ps1` and enter or edit all metadata directly inside Analog Frame.
 

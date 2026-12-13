@@ -41,6 +41,7 @@ describe('parseAnalogExif', () => {
       boxIso: false,
       iso: true,
       pushPull: false,
+      devProcess: false,
       focalLength: false,
       aperture: false,
       shutterSpeed: false,
@@ -182,8 +183,10 @@ describe('camera & film helpers', () => {
       'Film: Kodak Portra 400 | EI: 400',
     );
     expect(
-      buildExifFilmDescription('Ilford HP5 Plus 400', '1600', '400', '+2'),
-    ).toBe('Film: Ilford HP5 Plus 400 | EI: 1600 | Box: 400 | Process: Push +2');
+      buildExifFilmDescription('Ilford HP5 Plus 400', '1600', '400', '+2', 'ECN-2'),
+    ).toBe(
+      'Film: Ilford HP5 Plus 400 | EI: 1600 | Box: 400 | Dev: ECN-2 | Process: Push +2',
+    );
   });
 
   it('extracts frame numbers from common scan filenames and increments sequentially', () => {
@@ -209,6 +212,7 @@ describe('writeExifToJpegDataUrl round-trip', () => {
       boxIso: '400',
       iso: '1600',
       pushPull: '+2',
+      devProcess: 'ECN-2',
       focalLength: '',
       aperture: '',
       shutterSpeed: '',
@@ -234,8 +238,10 @@ describe('writeExifToJpegDataUrl round-trip', () => {
     expect(metadata.boxIso).toBe('400');
     expect(metadata.iso).toBe('1600');
     expect(metadata.pushPull).toBe('+2');
+    expect(metadata.devProcess).toBe('ECN-2');
     expect(detected.boxIso).toBe(true);
     expect(detected.pushPull).toBe(true);
+    expect(detected.devProcess).toBe(true);
     expect(metadata.date).toBe('2026-09-13');
     expect(metadata.exifDateTime).toBe('2026:09:13 17:42:00');
     expect(metadata.artist).toBe('Wongnaret');

@@ -89,6 +89,7 @@ export const editorialCardTemplate: FrameTemplate = {
       boxIso: metadata.boxIso,
       iso: metadata.iso,
       pushPull: metadata.pushPull,
+      devProcess: metadata.devProcess,
     });
 
     const leftSpecs: Array<[string, string]> = isDigital

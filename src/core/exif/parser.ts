@@ -101,15 +101,24 @@ function parseFilmAndEiFromText(text: string): {
   ei: string;
   boxIso: string;
   pushPull: string;
+  devProcess: string;
   frameNumber: string;
 } {
   if (!text) {
-    return { filmStock: '', ei: '', boxIso: '', pushPull: '', frameNumber: '' };
+    return {
+      filmStock: '',
+      ei: '',
+      boxIso: '',
+      pushPull: '',
+      devProcess: '',
+      frameNumber: '',
+    };
   }
 
   const filmMatch = text.match(/Film:\s*([^|\r\n]+)/i);
   const eiMatch = text.match(/\bEI:\s*(\d+)/i);
   const boxMatch = text.match(/\bBox:\s*(\d+)/i);
+  const devMatch = text.match(/\bDev:\s*([^|\r\n]+)/i);
   const processMatch = text.match(/\bProcess:\s*([^|\r\n]+)/i);
   const frameMatch = text.match(/\bFrame:\s*#?(\d{1,3}[A-Z]?)\b/i);
 
@@ -118,6 +127,7 @@ function parseFilmAndEiFromText(text: string): {
     ei: eiMatch ? eiMatch[1].trim() : '',
     boxIso: boxMatch ? boxMatch[1].trim() : '',
     pushPull: processMatch ? normalizePushPull(processMatch[1]) : '',
+    devProcess: devMatch ? devMatch[1].trim() : '',
     frameNumber: frameMatch ? frameMatch[1].trim().toUpperCase() : '',
   };
 }
@@ -201,16 +211,19 @@ export function buildExifFilmDescription(
   iso: string,
   boxIso?: string,
   pushPull?: string,
+  devProcess?: string,
 ): string {
   const parts: string[] = [];
   const cleanFilm = filmStock.trim();
   const cleanIso = iso.trim();
   const cleanBox = (boxIso ?? '').trim();
+  const cleanDev = (devProcess ?? '').trim();
   const processLabel = formatPushPullTitleCase(pushPull);
 
   if (cleanFilm) parts.push(`Film: ${cleanFilm}`);
   if (cleanIso) parts.push(`EI: ${cleanIso}`);
   if (cleanBox && cleanBox !== cleanIso) parts.push(`Box: ${cleanBox}`);
+  if (cleanDev) parts.push(`Dev: ${cleanDev}`);
   if (processLabel) parts.push(`Process: ${processLabel}`);
   return parts.join(' | ');
 }
@@ -358,6 +371,7 @@ export function parseAnalogExif(
   let eiFromText = '';
   let boxFromText = '';
   let pushPullFromText = '';
+  let devProcessFromText = '';
   let frameFromText = '';
   for (const candidate of descriptionCandidates) {
     const parsed = parseFilmAndEiFromText(candidate);
@@ -365,6 +379,7 @@ export function parseAnalogExif(
     if (parsed.ei && !eiFromText) eiFromText = parsed.ei;
     if (parsed.boxIso && !boxFromText) boxFromText = parsed.boxIso;
     if (parsed.pushPull && !pushPullFromText) pushPullFromText = parsed.pushPull;
+    if (parsed.devProcess && !devProcessFromText) devProcessFromText = parsed.devProcess;
     if (parsed.frameNumber && !frameFromText) frameFromText = parsed.frameNumber;
   }
 
@@ -416,6 +431,7 @@ export function parseAnalogExif(
       boxIso: boxIsoValue,
       iso: isoValue,
       pushPull: pushPullFromText,
+      devProcess: devProcessFromText,
       focalLength,
       aperture,
       shutterSpeed,
@@ -433,6 +449,7 @@ export function parseAnalogExif(
       boxIso: Boolean(boxFromText),
       iso: Boolean(isoValue),
       pushPull: Boolean(pushPullFromText),
+      devProcess: Boolean(devProcessFromText),
       focalLength: Boolean(focalLength),
       aperture: Boolean(aperture),
       shutterSpeed: Boolean(shutterSpeed),

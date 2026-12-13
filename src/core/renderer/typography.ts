@@ -73,6 +73,7 @@ export function formatSplitFooterLines(
     boxIso: metadata.boxIso,
     iso: metadata.iso,
     pushPull: metadata.pushPull,
+    devProcess: metadata.devProcess,
   }).footerText;
 
   return {

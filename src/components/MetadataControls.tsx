@@ -1,6 +1,7 @@
 import { BookmarkPlus, CheckCircle2, Layers } from 'lucide-react';
 import {
   calculateFilmExposureDelta,
+  DEV_PROCESS_PRESETS,
   FILM_STOCK_PRESETS,
   formatPushPullTitleCase,
   inferIsoFromFilmStock,
@@ -552,6 +553,68 @@ export function MetadataControls({
                   )}
               </div>
             )}
+
+            <div className="pt-0.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
+                <span>Dev Process (Optional)</span>
+                <div className="flex items-center gap-2">
+                  {exifDetected.devProcess && (
+                    <span className="font-mono-tech text-[10px]" style={{ color: 'var(--accent-amber)' }}>
+                      EXIF
+                    </span>
+                  )}
+                  {metadata.devProcess && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateMetadata({ devProcess: '' })}
+                      className="text-[10px] font-normal normal-case underline"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                type="text"
+                value={metadata.devProcess ?? ''}
+                onChange={(e) => onUpdateMetadata({ devProcess: e.target.value })}
+                placeholder="e.g. ECN-2, C-41, B&W, D-76"
+                className="font-mono-tech w-full rounded-lg border px-2.5 py-2 text-xs outline-none focus:ring-1"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              />
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {DEV_PROCESS_PRESETS.map((proc) => {
+                  const active = (metadata.devProcess ?? '').toUpperCase() === proc;
+                  return (
+                    <button
+                      key={proc}
+                      type="button"
+                      onClick={() =>
+                        onUpdateMetadata({ devProcess: active ? '' : proc })
+                      }
+                      className="font-mono-tech rounded border px-2 py-0.5 text-[10px] font-medium transition hover:opacity-85"
+                      style={{
+                        backgroundColor: active
+                          ? 'var(--accent-amber-soft)'
+                          : 'var(--bg-surface)',
+                        borderColor: active
+                          ? 'var(--accent-amber)'
+                          : 'var(--border-subtle)',
+                        color: active
+                          ? 'var(--accent-amber)'
+                          : 'var(--text-secondary)',
+                      }}
+                    >
+                      {proc}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : (
           <label className="block">

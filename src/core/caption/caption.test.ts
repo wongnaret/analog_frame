@@ -30,6 +30,7 @@ const BASE_META: PhotoMetadata = {
   boxIso: '400',
   iso: '400',
   pushPull: '',
+  devProcess: '',
   focalLength: '',
   aperture: '',
   shutterSpeed: '',
@@ -49,6 +50,7 @@ const DIGITAL_META: PhotoMetadata = {
   boxIso: '',
   iso: '400',
   pushPull: '',
+  devProcess: '',
   focalLength: '35mm',
   aperture: 'f/1.4',
   shutterSpeed: '1/500s',
@@ -194,10 +196,13 @@ describe('formatInstagramCaption & syncHashtagsInCaptionText', () => {
         boxIso: '400',
         iso: '1600',
         pushPull: '+2',
+        devProcess: 'C-41',
       },
       hashtags: ['#35mmfilm'],
     });
-    expect(pushedHp5).toContain('Film: Ilford HP5 Plus 400 (EI 1600 · Push +2)');
+    expect(pushedHp5).toContain(
+      'Film: Ilford HP5 Plus 400 (EI 1600 · Push +2 · C-41)',
+    );
   });
 
   it('parses structured 4-variation Gemini JSON responses and strips code fences', () => {

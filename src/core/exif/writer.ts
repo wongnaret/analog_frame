@@ -48,6 +48,7 @@ export function writeExifToJpegDataUrl(
         metadata.iso,
         metadata.boxIso,
         metadata.pushPull,
+        metadata.devProcess,
       ),
     );
     const safeFrame = toAsciiSafe(metadata.frameNumber).replace(/^#/, '');

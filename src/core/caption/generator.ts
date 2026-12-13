@@ -38,6 +38,7 @@ export function formatInstagramCaption({
         boxIso: metadata.boxIso,
         iso: metadata.iso,
         pushPull: metadata.pushPull,
+        devProcess: metadata.devProcess,
       });
       const filmSuffix = exposure.captionFilmSuffix
         ? ` ${exposure.captionFilmSuffix}`

@@ -10,7 +10,9 @@ export const FILM_STOCK_PRESETS: FilmStockPreset[] = [
   { name: 'Kodak Ektar 100', brand: 'Kodak', defaultIso: '100', type: 'Color Negative' },
   { name: 'Kodak Tri-X 400', brand: 'Kodak', defaultIso: '400', type: 'B&W' },
   { name: 'Kodak Vision3 250D', brand: 'Kodak', defaultIso: '250', type: 'Cinema' },
+  { name: 'Kodak Vision3 250D AHU', brand: 'Kodak', defaultIso: '250', type: 'Cinema' },
   { name: 'Kodak Vision3 500T', brand: 'Kodak', defaultIso: '500', type: 'Cinema' },
+  { name: 'Kodak Vision3 500T AHU', brand: 'Kodak', defaultIso: '500', type: 'Cinema' },
   { name: 'Ilford HP5 Plus 400', brand: 'Ilford', defaultIso: '400', type: 'B&W' },
   { name: 'Ilford FP4 Plus 125', brand: 'Ilford', defaultIso: '125', type: 'B&W' },
   { name: 'Ilford Delta 400', brand: 'Ilford', defaultIso: '400', type: 'B&W' },
@@ -155,53 +157,77 @@ export interface FilmExposureDisplay {
   captionFilmSuffix: string;
 }
 
+export const DEV_PROCESS_PRESETS = ['C-41', 'ECN-2', 'B&W', 'E-6'] as const;
+
 export function formatFilmExposureDisplay(input: {
   boxIso?: string;
   iso?: string;
   pushPull?: string;
+  devProcess?: string;
 }): FilmExposureDisplay {
   const shotEi = (input.iso ?? '').trim();
   const boxIso = (input.boxIso ?? '').trim();
   const pushPull = normalizePushPull(input.pushPull);
   const pushPullUpper = formatPushPullLabel(pushPull);
   const pushPullTitle = formatPushPullTitleCase(pushPull);
+  const devClean = (input.devProcess ?? '').trim();
+  const devUpper = devClean.toUpperCase();
   const isOffBox = Boolean(shotEi && boxIso && shotEi !== boxIso);
 
+  const cardProcessValue = [devUpper, pushPullUpper].filter(Boolean).join(' · ');
+
+  const captionParts: string[] = [];
+  if (shotEi && (isOffBox || pushPull)) {
+    captionParts.push(`EI ${shotEi}`);
+  }
+  if (pushPullTitle) {
+    captionParts.push(pushPullTitle);
+  }
+  if (devClean) {
+    captionParts.push(devClean);
+  }
+  const captionFilmSuffix =
+    captionParts.length > 0 ? `(${captionParts.join(' · ')})` : '';
+
   if (!isOffBox && !pushPull) {
+    const baseFooter = shotEi ? `ISO: ${shotEi}` : '';
+    const footerText =
+      baseFooter && devUpper
+        ? `${baseFooter}  ·  ${devUpper}`
+        : baseFooter || (devUpper ? `DEV: ${devUpper}` : '');
     return {
-      footerText: shotEi ? `ISO: ${shotEi}` : '',
+      footerText,
       cardPrimaryLabel: 'ISO',
       cardPrimaryValue: shotEi || '—',
-      cardProcessValue: '',
-      captionFilmSuffix: '',
+      cardProcessValue,
+      captionFilmSuffix,
     };
   }
 
   if (pushPull) {
-    const footerText = shotEi
+    const baseFooter = shotEi
       ? `EI: ${shotEi} (${pushPullUpper})`
       : pushPullUpper;
+    const footerText = devUpper ? `${baseFooter}  ·  ${devUpper}` : baseFooter;
     const cardPrimaryValue =
       isOffBox && boxIso ? `${shotEi} (BOX ${boxIso})` : shotEi || '—';
-    const captionFilmSuffix = shotEi
-      ? `(EI ${shotEi} · ${pushPullTitle})`
-      : `(${pushPullTitle})`;
 
     return {
       footerText,
       cardPrimaryLabel: 'EI',
       cardPrimaryValue,
-      cardProcessValue: pushPullUpper,
+      cardProcessValue,
       captionFilmSuffix,
     };
   }
 
   // Off box speed with Normal development (e.g. 500T rated at EI 400)
+  const baseFooter = `EI: ${shotEi} (BOX ${boxIso})`;
   return {
-    footerText: `EI: ${shotEi} (BOX ${boxIso})`,
+    footerText: devUpper ? `${baseFooter}  ·  ${devUpper}` : baseFooter,
     cardPrimaryLabel: 'EI',
     cardPrimaryValue: `${shotEi} (BOX ${boxIso})`,
-    cardProcessValue: '',
-    captionFilmSuffix: `(EI ${shotEi})`,
+    cardProcessValue,
+    captionFilmSuffix,
   };
 }

@@ -179,6 +179,7 @@ export async function generateCaptionWithGemini({
     boxIso: metadata.boxIso,
     iso: metadata.iso,
     pushPull: metadata.pushPull,
+    devProcess: metadata.devProcess,
   });
   const filmLine = metadata.filmStock.trim()
     ? `${metadata.filmStock.trim()}${filmExposure.captionFilmSuffix ? ` ${filmExposure.captionFilmSuffix}` : ''}`

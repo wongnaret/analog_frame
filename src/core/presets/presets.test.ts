@@ -89,13 +89,33 @@ describe('filmStocks preset', () => {
     });
 
     expect(
-      formatFilmExposureDisplay({ boxIso: '400', iso: '1600', pushPull: '+2' }),
+      formatFilmExposureDisplay({
+        boxIso: '400',
+        iso: '1600',
+        pushPull: '+2',
+        devProcess: 'C-41',
+      }),
     ).toEqual({
-      footerText: 'EI: 1600 (PUSH +2)',
+      footerText: 'EI: 1600 (PUSH +2)  ·  C-41',
       cardPrimaryLabel: 'EI',
       cardPrimaryValue: '1600 (BOX 400)',
-      cardProcessValue: 'PUSH +2',
-      captionFilmSuffix: '(EI 1600 · Push +2)',
+      cardProcessValue: 'C-41 · PUSH +2',
+      captionFilmSuffix: '(EI 1600 · Push +2 · C-41)',
+    });
+
+    expect(
+      formatFilmExposureDisplay({
+        boxIso: '250',
+        iso: '250',
+        pushPull: '',
+        devProcess: 'ECN-2',
+      }),
+    ).toEqual({
+      footerText: 'ISO: 250  ·  ECN-2',
+      cardPrimaryLabel: 'ISO',
+      cardPrimaryValue: '250',
+      cardProcessValue: 'ECN-2',
+      captionFilmSuffix: '(ECN-2)',
     });
   });
 });

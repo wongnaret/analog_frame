@@ -10,6 +10,7 @@ export const SAMPLE_METADATA: PhotoMetadata = {
   boxIso: '400',
   iso: '400',
   pushPull: '',
+  devProcess: '',
   focalLength: '',
   aperture: '',
   shutterSpeed: '',

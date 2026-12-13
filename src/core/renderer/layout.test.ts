@@ -51,6 +51,7 @@ describe('formatSplitFooterLines', () => {
         boxIso: '400',
         iso: '400',
         pushPull: '',
+        devProcess: '',
         focalLength: '',
         aperture: '',
         shutterSpeed: '',
@@ -88,6 +89,7 @@ describe('formatSplitFooterLines', () => {
         boxIso: '400',
         iso: '400',
         pushPull: '',
+        devProcess: '',
         focalLength: '',
         aperture: '',
         shutterSpeed: '',
@@ -125,6 +127,7 @@ describe('formatSplitFooterLines', () => {
         boxIso: '',
         iso: '400',
         pushPull: '',
+        devProcess: '',
         focalLength: '35mm',
         aperture: 'f/1.4',
         shutterSpeed: '1/500s',
@@ -162,6 +165,7 @@ describe('formatSplitFooterLines', () => {
         boxIso: '500',
         iso: '400',
         pushPull: '',
+        devProcess: 'ECN-2',
         focalLength: '',
         aperture: '',
         shutterSpeed: '',
@@ -179,7 +183,7 @@ describe('formatSplitFooterLines', () => {
         showWatermark: true,
       },
     );
-    expect(offBoxNormal.rightSecondary).toBe('EI: 400 (BOX 500)');
+    expect(offBoxNormal.rightSecondary).toBe('EI: 400 (BOX 500)  ·  ECN-2');
 
     const pushed = formatSplitFooterLines(
       {
@@ -191,6 +195,7 @@ describe('formatSplitFooterLines', () => {
         boxIso: '400',
         iso: '1600',
         pushPull: '+2',
+        devProcess: 'C-41',
         focalLength: '',
         aperture: '',
         shutterSpeed: '',
@@ -208,6 +213,6 @@ describe('formatSplitFooterLines', () => {
         showWatermark: true,
       },
     );
-    expect(pushed.rightSecondary).toBe('EI: 1600 (PUSH +2)');
+    expect(pushed.rightSecondary).toBe('EI: 1600 (PUSH +2)  ·  C-41');
   });
 });

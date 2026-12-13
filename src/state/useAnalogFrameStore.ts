@@ -365,6 +365,7 @@ export function useAnalogFrameStore() {
           boxIso: source.metadata.boxIso,
           iso: source.metadata.iso,
           pushPull: source.metadata.pushPull,
+          devProcess: source.metadata.devProcess,
           artist: source.metadata.artist,
         },
       }));

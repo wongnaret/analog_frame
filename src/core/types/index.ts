@@ -52,6 +52,7 @@ export interface PhotoMetadata {
   boxIso: string;
   iso: string;
   pushPull: string;
+  devProcess: string;
   focalLength: string;
   aperture: string;
   shutterSpeed: string;
@@ -88,6 +89,7 @@ export interface ExifDetectedFlags {
   boxIso: boolean;
   iso: boolean;
   pushPull: boolean;
+  devProcess: boolean;
   focalLength: boolean;
   aperture: boolean;
   shutterSpeed: boolean;

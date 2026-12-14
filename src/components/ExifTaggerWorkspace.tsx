@@ -96,6 +96,35 @@ export function ExifTaggerWorkspace({
   const [formDevProcess, setFormDevProcess] = useState('');
   const [formArtist, setFormArtist] = useState('');
 
+  // Compute whether the active lens selection has mixed lenses
+  const lensSelectionState = useMemo(() => {
+    const targets = tagger.selectedItems.length > 0 ? tagger.selectedItems : tagger.items;
+    const distinctSet = new Set<string>();
+    let untaggedCount = 0;
+
+    for (const item of targets) {
+      const lens = item.metadata.lens.trim();
+      if (lens) {
+        distinctSet.add(lens);
+      } else {
+        untaggedCount += 1;
+      }
+    }
+
+    const distinctLenses = Array.from(distinctSet);
+    const isMixed =
+      distinctLenses.length > 1 ||
+      (distinctLenses.length === 1 && untaggedCount > 0);
+    const singleLens = !isMixed && distinctLenses.length === 1 ? distinctLenses[0] : '';
+
+    return {
+      isMixed,
+      distinctLenses,
+      untaggedCount,
+      singleLens,
+    };
+  }, [tagger.selectedItems, tagger.items]);
+
   useEffect(() => {
     if (!activeItem) return;
     setFormDate(activeItem.metadata.date);
@@ -107,8 +136,16 @@ export function ExifTaggerWorkspace({
     setFormPushPull(activeItem.metadata.pushPull);
     setFormDevProcess(activeItem.metadata.devProcess);
     setFormArtist(activeItem.metadata.artist);
-    setQuickLensInput(activeItem.metadata.lens);
   }, [activeItem?.id]);
+
+  // Keep Quick Assign Lens input synced with uniform lens, or blank when mixed
+  useEffect(() => {
+    if (lensSelectionState.isMixed) {
+      setQuickLensInput('');
+    } else {
+      setQuickLensInput(lensSelectionState.singleLens);
+    }
+  }, [lensSelectionState.isMixed, lensSelectionState.singleLens, activeItem?.id, tagger.selectedIds]);
 
   const lensPaletteIndex = useMemo(() => {
     const map = new Map<string, number>();
@@ -766,16 +803,43 @@ export function ExifTaggerWorkspace({
             className="space-y-2 rounded-xl border p-3"
             style={{
               backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
+              borderColor: lensSelectionState.isMixed
+                ? 'var(--accent-amber)'
+                : 'var(--border-subtle)',
             }}
           >
-            <span className="block text-[11px] font-semibold uppercase tracking-wider">
-              Quick Assign Lens ({selectedCount > 0 ? `${selectedCount} selected` : 'All'})
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider">
+                Quick Assign Lens ({selectedCount > 0 ? `${selectedCount} selected` : 'All'})
+              </span>
+              {lensSelectionState.isMixed && (
+                <span
+                  className="font-mono-tech rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                  style={{
+                    backgroundColor: 'var(--accent-amber-soft)',
+                    color: 'var(--accent-amber)',
+                  }}
+                  title={`Lenses in selection: ${[
+                    ...lensSelectionState.distinctLenses,
+                    ...(lensSelectionState.untaggedCount > 0
+                      ? [`${lensSelectionState.untaggedCount} untagged`]
+                      : []),
+                  ].join(', ')}`}
+                >
+                  Mixed (
+                  {lensSelectionState.distinctLenses.length}
+                  {lensSelectionState.untaggedCount > 0
+                    ? ` + ${lensSelectionState.untaggedCount} empty`
+                    : ' lenses'}
+                  )
+                </span>
+              )}
+            </div>
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (lensSelectionState.isMixed && !quickLensInput.trim()) return;
                 handleApplyLens(quickLensInput);
               }}
               className="flex items-center gap-1.5"
@@ -784,7 +848,11 @@ export function ExifTaggerWorkspace({
                 type="text"
                 value={quickLensInput}
                 onChange={(e) => setQuickLensInput(e.target.value)}
-                placeholder="e.g. Carl Zeiss Tessar 50mm f/2.8"
+                placeholder={
+                  lensSelectionState.isMixed
+                    ? 'Mixed lenses — type to overwrite all...'
+                    : 'e.g. Carl Zeiss Tessar 50mm f/2.8'
+                }
                 className="w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:ring-1"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
@@ -793,12 +861,22 @@ export function ExifTaggerWorkspace({
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-black transition hover:brightness-105"
+                disabled={lensSelectionState.isMixed && !quickLensInput.trim()}
+                className="shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold text-black transition hover:brightness-105 disabled:opacity-40"
                 style={{ backgroundColor: 'var(--accent-amber)' }}
               >
                 Set
               </button>
             </form>
+
+            {lensSelectionState.isMixed && (
+              <p
+                className="text-[10px] leading-snug"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                Roll updates below preserve each frame&apos;s lens. Click <strong>Set</strong> or a chip to overwrite selected frames.
+              </p>
+            )}
 
             {lensSuggestions.length > 0 && (
               <div className="flex flex-wrap gap-1 pt-0.5">

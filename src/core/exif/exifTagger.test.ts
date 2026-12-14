@@ -2,9 +2,13 @@ import exifr from 'exifr';
 import { describe, expect, it } from 'vitest';
 import type { PhotoMetadata } from '../types';
 import {
+  buildDistributedExifTimestamps,
   buildSequentialExifTimestamp,
   compareFileNamesNaturally,
+  detectDuplicateTimestampIds,
+  formatCompactExifTimestamp,
   isJpegFileName,
+  suggestNextStartTimeForDate,
 } from './fileSystem';
 import { parseAnalogExif } from './parser';
 import { writeExifToJpegDataUrl } from './writer';
@@ -58,6 +62,52 @@ describe('EXIF Tagger helpers (fileSystem & lossless writer)', () => {
       exifDateTime: '2026:12:14 14:31:00',
     });
     expect(buildSequentialExifTimestamp('invalid', '12:00:00', 0)).toBeNull();
+  });
+
+  it('distributes timestamps by Step (+1m) or Spread (Start -> End) and auto-continues without collisions', () => {
+    const stepped = buildDistributedExifTimestamps({
+      date: '2026-09-13',
+      startTime: '09:00:00',
+      mode: 'step',
+      stepSeconds: 60,
+      count: 3,
+    });
+    expect(stepped.map((s) => s.exifDateTime)).toEqual([
+      '2026:09:13 09:00:00',
+      '2026:09:13 09:01:00',
+      '2026:09:13 09:02:00',
+    ]);
+
+    const spread = buildDistributedExifTimestamps({
+      date: '2026-09-13',
+      startTime: '09:00:00',
+      endTime: '10:00:00',
+      mode: 'spread',
+      stepSeconds: 1,
+      count: 5,
+    });
+    expect(spread.map((s) => s.exifDateTime)).toEqual([
+      '2026:09:13 09:00:00',
+      '2026:09:13 09:15:00',
+      '2026:09:13 09:30:00',
+      '2026:09:13 09:45:00',
+      '2026:09:13 10:00:00',
+    ]);
+
+    const mockItems = [
+      { id: '1', metadata: { date: '2026-09-13', exifDateTime: '2026:09:13 09:00:00' } },
+      { id: '2', metadata: { date: '2026-09-13', exifDateTime: '2026:09:13 09:05:00' } },
+      { id: '3', metadata: { date: '2026-09-13', exifDateTime: '2026:09:13 09:05:00' } },
+      { id: '4', metadata: { date: '', exifDateTime: '' } },
+    ];
+    expect(
+      suggestNextStartTimeForDate(mockItems, new Set(['4']), '2026-09-13', 60),
+    ).toEqual({ startTime: '09:06:00', sourceIndex: 2 });
+
+    expect(Array.from(detectDuplicateTimestampIds(mockItems))).toEqual(['2', '3']);
+    expect(formatCompactExifTimestamp('2026:09:13 09:05:00', '2026-09-13')).toBe(
+      '09/13 09:05:00',
+    );
   });
 
   it('preserves scanner Software tag and merges EXIF losslessly in scanner mode', async () => {

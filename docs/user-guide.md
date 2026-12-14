@@ -6,9 +6,10 @@ If your lab scans do not contain camera, lens, or film metadata, you have two cl
 ### Option A: Built-in **EXIF Tagger** Mode *(Recommended for mixed lenses)*
 1. Click **`EXIF Tagger`** in the top header of Analog Frame.
 2. Click **`Open Scan Folder`** (Chrome/Edge desktop for direct lossless in-place writing) or **`Select JPEG Files`** (exports a tagged ZIP on other browsers).
-3. Set roll-wide metadata (`Shooting Date`, `Start Time`, `Camera`, `Scanner`, `Film Stock`, `Box ISO`, `Shot EI`, `Push/Pull`, `Dev Process`, `Artist`) and click **`Apply Roll to All`**.
-4. Use **`Click`**, **`Shift+Click`** (range), or **`Ctrl/Cmd+Click`** (toggle) on the contact sheet thumbnails, then click any **Quick Lens** chip (or type a lens + **Set**) to tag different lenses within the same folder — color-coded pills show which frames use which lens at a glance.
-5. Click **`Write EXIF to Folder`** to inject EXIF losslessly into the original JPEGs (zero pixel re-compression), or click **`Open Selected in Frame Studio`** to frame your favorite shots immediately.
+3. Set roll-wide metadata (`Camera`, `Scanner`, `Film Stock`, `Box ISO`, `Shot EI`, `Push/Pull`, `Dev Process`, `Artist`) and configure **Date & Time** (`Include Date & Time` toggle, **Step** `+1s / +1m / +5m` or **Spread** `Start → End`, plus **`Stamp Time Only`**). When tagging multiple batches on the same date, `Start Time` automatically continues after the latest earlier frame on that date and highlights any duplicate timestamps directly on the contact sheet cards.
+4. Click **`Apply Roll to All`** (or **`Apply to Selected`** for per-day / per-batch tagging). Uncheck **`Include Date & Time`** whenever you want to update gear or film fields without touching existing timestamps.
+5. Use **`Click`**, **`Shift+Click`** (range), or **`Ctrl/Cmd+Click`** (toggle) on the contact sheet thumbnails, then click any **Quick Lens** chip (or type a lens + **Set**) to tag different lenses within the same folder — color-coded pills show which frames use which lens at a glance.
+6. Click **`Write EXIF to Folder`** to inject EXIF losslessly into the original JPEGs (zero pixel re-compression), or click **`Open Selected in Frame Studio`** to frame your favorite shots immediately.
 
 ### Option B: CLI Batch Script (`fix_exif.ps1`)
 If you prefer PowerShell on Windows using [`fix_exif/fix_exif.ps1`](../fix_exif/fix_exif.ps1):

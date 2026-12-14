@@ -176,6 +176,26 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+export type TimeDistributionMode = 'step' | 'spread';
+
+function parseTimeToSeconds(timeStr: string): number {
+  const clean = timeStr.trim() || '12:00:00';
+  const match = clean.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return 12 * 3600;
+  const hh = Math.max(0, Math.min(23, Number(match[1])));
+  const mm = Math.max(0, Math.min(59, Number(match[2])));
+  const ss = Math.max(0, Math.min(59, Number(match[3] ?? 0)));
+  return hh * 3600 + mm * 60 + ss;
+}
+
+export function formatSecondsToTime(totalSeconds: number): string {
+  const normalized = ((Math.round(totalSeconds) % 86400) + 86400) % 86400;
+  const hh = Math.floor(normalized / 3600);
+  const mm = Math.floor((normalized % 3600) / 60);
+  const ss = normalized % 60;
+  return `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
+}
+
 /**
  * Computes sequential wall-clock EXIF timestamps (+offsetSeconds) without UTC shift,
  * matching fix_exif.ps1 (+1s per frame so photo libraries preserve exact roll order).
@@ -188,11 +208,10 @@ export function buildSequentialExifTimestamp(
   const dateMatch = dateStr.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (!dateMatch) return null;
 
-  const timeClean = startTimeStr.trim() || '12:00:00';
-  const timeMatch = timeClean.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-  const hh = timeMatch ? Number(timeMatch[1]) : 12;
-  const mm = timeMatch ? Number(timeMatch[2]) : 0;
-  const ss = timeMatch ? Number(timeMatch[3] ?? 0) : 0;
+  const startSec = parseTimeToSeconds(startTimeStr);
+  const hh = Math.floor(startSec / 3600);
+  const mm = Math.floor((startSec % 3600) / 60);
+  const ss = startSec % 60;
 
   const base = new Date(
     Number(dateMatch[1]),
@@ -216,6 +235,137 @@ export function buildSequentialExifTimestamp(
     date: `${y}-${m}-${d}`,
     exifDateTime: `${y}:${m}:${d} ${outH}:${outM}:${outS}`,
   };
+}
+
+/**
+ * Distributes unique, strictly increasing EXIF timestamps across `count` frames
+ * either by fixed `stepSeconds` (+1s, +1m, +5m) or evenly spread between `startTime` and `endTime`.
+ */
+export function buildDistributedExifTimestamps(params: {
+  date: string;
+  startTime: string;
+  endTime?: string;
+  mode: TimeDistributionMode;
+  stepSeconds: number;
+  count: number;
+}): Array<{ date: string; exifDateTime: string }> {
+  const { date, startTime, endTime, mode, count } = params;
+  const safeStep = Math.max(1, Math.round(params.stepSeconds || 1));
+  if (count <= 0) return [];
+
+  const offsets: number[] = [];
+
+  if (mode === 'spread' && count > 1 && endTime?.trim()) {
+    const startSec = parseTimeToSeconds(startTime);
+    const endSec = parseTimeToSeconds(endTime);
+    const span = endSec - startSec;
+    if (span > 0) {
+      let prev = -1;
+      for (let i = 0; i < count; i++) {
+        const ideal = Math.round((span * i) / (count - 1));
+        const nextOffset = i === 0 ? 0 : Math.max(prev + 1, ideal);
+        offsets.push(nextOffset);
+        prev = nextOffset;
+      }
+    }
+  }
+
+  if (offsets.length === 0) {
+    for (let i = 0; i < count; i++) {
+      offsets.push(i * safeStep);
+    }
+  }
+
+  const results: Array<{ date: string; exifDateTime: string }> = [];
+  for (const offset of offsets) {
+    const stamped = buildSequentialExifTimestamp(date, startTime, offset);
+    if (!stamped) return [];
+    results.push(stamped);
+  }
+  return results;
+}
+
+/**
+ * Finds the next non-colliding start time on `targetDate` continuing after the latest
+ * earlier frame on the same date, preventing duplicate timestamps across batches.
+ */
+export function suggestNextStartTimeForDate(
+  items: Array<{ id: string; metadata: { date: string; exifDateTime: string } }>,
+  selectedIds: Set<string>,
+  targetDate: string,
+  stepSeconds: number,
+): { startTime: string; sourceIndex: number } | null {
+  const cleanDate = targetDate.trim();
+  if (!cleanDate) return null;
+
+  const firstSelectedIdx =
+    selectedIds.size > 0
+      ? items.findIndex((item) => selectedIds.has(item.id))
+      : -1;
+  const searchEnd = firstSelectedIdx > 0 ? firstSelectedIdx : items.length;
+
+  let latestSec = -1;
+  let sourceIndex = -1;
+
+  for (let i = 0; i < searchEnd; i++) {
+    const item = items[i];
+    if (selectedIds.has(item.id)) continue;
+    const exifDt = item.metadata.exifDateTime.trim();
+    const match = exifDt.match(/^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/);
+    if (!match) continue;
+    const itemDate = `${match[1]}-${match[2]}-${match[3]}`;
+    if (itemDate !== cleanDate) continue;
+
+    const sec = Number(match[4]) * 3600 + Number(match[5]) * 60 + Number(match[6]);
+    if (sec >= latestSec) {
+      latestSec = sec;
+      sourceIndex = i;
+    }
+  }
+
+  if (latestSec < 0 || sourceIndex < 0) return null;
+  const safeStep = Math.max(1, Math.round(stepSeconds || 1));
+  return {
+    startTime: formatSecondsToTime(latestSec + safeStep),
+    sourceIndex,
+  };
+}
+
+export function detectDuplicateTimestampIds(
+  items: Array<{ id: string; metadata: { exifDateTime: string } }>,
+): Set<string> {
+  const byStamp = new Map<string, string[]>();
+  for (const item of items) {
+    const dt = item.metadata.exifDateTime.trim();
+    if (!dt) continue;
+    const list = byStamp.get(dt) ?? [];
+    list.push(item.id);
+    byStamp.set(dt, list);
+  }
+  const dupes = new Set<string>();
+  for (const ids of byStamp.values()) {
+    if (ids.length > 1) {
+      for (const id of ids) dupes.add(id);
+    }
+  }
+  return dupes;
+}
+
+export function formatCompactExifTimestamp(
+  exifDateTime: string,
+  dateFallback: string,
+): string {
+  const match = exifDateTime
+    .trim()
+    .match(/^\d{4}:(\d{2}):(\d{2})\s+(\d{2}:\d{2}:\d{2})$/);
+  if (match) {
+    return `${match[1]}/${match[2]} ${match[3]}`;
+  }
+  const dateMatch = dateFallback.trim().match(/^\d{4}-(\d{2})-(\d{2})$/);
+  if (dateMatch) {
+    return `${dateMatch[1]}/${dateMatch[2]}`;
+  }
+  return '';
 }
 
 export async function writeTaggedJpegInPlace(

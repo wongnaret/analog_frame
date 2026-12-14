@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Archive,
   Check,
   CheckCircle2,
@@ -12,6 +13,11 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  formatCompactExifTimestamp,
+  suggestNextStartTimeForDate,
+  type TimeDistributionMode,
+} from '../core/exif/fileSystem';
 import {
   calculateFilmExposureDelta,
   DEV_PROCESS_PRESETS,
@@ -58,13 +64,23 @@ function getLensBadgeStyle(lens: string, paletteIndexMap: Map<string, number>) {
   return LENS_BADGE_COLORS[idx % LENS_BADGE_COLORS.length];
 }
 
+const STEP_PRESETS = [
+  { seconds: 1, label: '+1s' },
+  { seconds: 60, label: '+1m' },
+  { seconds: 300, label: '+5m' },
+] as const;
+
 export function ExifTaggerWorkspace({
   tagger,
   onSendSelectedToFrameStudio,
 }: ExifTaggerWorkspaceProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [quickLensInput, setQuickLensInput] = useState('');
+  const [includeDateTime, setIncludeDateTime] = useState(true);
+  const [timeMode, setTimeMode] = useState<TimeDistributionMode>('step');
+  const [stepSeconds, setStepSeconds] = useState<number>(1);
   const [startTimeInput, setStartTimeInput] = useState('12:00:00');
+  const [endTimeInput, setEndTimeInput] = useState('13:00:00');
   const [isSendingToStudio, setIsSendingToStudio] = useState(false);
 
   // Representative item to populate inspector inputs (first selected or first overall)
@@ -130,9 +146,27 @@ export function ExifTaggerWorkspace({
     [formBoxIso, formIso],
   );
 
+  const suggestedNextTime = useMemo(
+    () =>
+      suggestNextStartTimeForDate(
+        tagger.items,
+        tagger.selectedIds,
+        formDate,
+        stepSeconds,
+      ),
+    [tagger.items, tagger.selectedIds, formDate, stepSeconds],
+  );
+
+  // Auto-advance Start Time when selecting a later batch on the same date so times never collide
+  useEffect(() => {
+    if (!suggestedNextTime) return;
+    setStartTimeInput(suggestedNextTime.startTime);
+  }, [suggestedNextTime?.startTime, suggestedNextTime?.sourceIndex]);
+
   const isBusy = Boolean(tagger.loadProgress || tagger.saveProgress);
   const selectedCount = tagger.selectedIds.size;
   const dirtyCount = tagger.dirtyIds.size;
+  const duplicateCount = tagger.duplicateTimestampIds.size;
 
   const handleApplyLens = (lensValue: string) => {
     const trimmed = lensValue.trim();
@@ -155,9 +189,28 @@ export function ExifTaggerWorkspace({
       },
       scope,
     );
-    if (formDate.trim()) {
-      tagger.applySequentialTimestamps(formDate.trim(), startTimeInput, scope);
+    if (includeDateTime && formDate.trim()) {
+      tagger.applyDistributedTimestamps({
+        date: formDate.trim(),
+        startTime: startTimeInput,
+        endTime: endTimeInput,
+        mode: timeMode,
+        stepSeconds,
+        scope,
+      });
     }
+  };
+
+  const handleApplyTimeOnly = (scope: 'selected' | 'all') => {
+    if (!formDate.trim()) return;
+    tagger.applyDistributedTimestamps({
+      date: formDate.trim(),
+      startTime: startTimeInput,
+      endTime: endTimeInput,
+      mode: timeMode,
+      stepSeconds,
+      scope,
+    });
   };
 
   const handleFilmInputChange = (value: string) => {
@@ -345,6 +398,15 @@ export function ExifTaggerWorkspace({
                   {dirtyCount} unsaved
                 </span>
               )}
+              {duplicateCount > 0 && (
+                <span
+                  title="Some frames share the exact same EXIF timestamp"
+                  className="font-mono-tech inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-400"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  <span>{duplicateCount} dup time</span>
+                </span>
+              )}
             </div>
             <p
               className="mt-0.5 text-[11px]"
@@ -514,6 +576,11 @@ export function ExifTaggerWorkspace({
             const isSelected = tagger.selectedIds.has(item.id);
             const isDirty = tagger.dirtyIds.has(item.id);
             const isSaved = tagger.savedIds.has(item.id);
+            const isDuplicateTime = tagger.duplicateTimestampIds.has(item.id);
+            const compactTime = formatCompactExifTimestamp(
+              item.metadata.exifDateTime,
+              item.metadata.date,
+            );
             const lensText = item.metadata.lens.trim();
             const lensStyle = lensText
               ? getLensBadgeStyle(lensText, lensPaletteIndex)
@@ -629,6 +696,25 @@ export function ExifTaggerWorkspace({
                     </div>
                   )}
 
+                  {compactTime && (
+                    <div
+                      className="font-mono-tech flex items-center gap-1 truncate text-[10px]"
+                      title={
+                        isDuplicateTime
+                          ? `Duplicate timestamp: ${item.metadata.exifDateTime}`
+                          : item.metadata.exifDateTime || item.metadata.date
+                      }
+                      style={{
+                        color: isDuplicateTime
+                          ? 'var(--accent-amber)'
+                          : 'var(--text-secondary)',
+                      }}
+                    >
+                      <Clock className="h-2.5 w-2.5 shrink-0 opacity-75" />
+                      <span className="truncate">{compactTime}</span>
+                    </div>
+                  )}
+
                   <div
                     className="truncate text-[10px]"
                     style={{ color: 'var(--text-secondary)' }}
@@ -735,43 +821,218 @@ export function ExifTaggerWorkspace({
             )}
           </div>
 
-          {/* Roll Metadata Form */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider">
-                  Shooting Date
-                </span>
+          {/* Smart Date & Time Section */}
+          <div
+            className="space-y-2.5 rounded-xl border p-3"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
                 <input
-                  type="date"
-                  value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                  className="font-mono-tech w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:ring-1"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    borderColor: 'var(--border-subtle)',
-                  }}
+                  type="checkbox"
+                  checked={includeDateTime}
+                  onChange={(e) => setIncludeDateTime(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-amber-500"
                 />
+                <span>Include Date &amp; Time</span>
               </label>
 
-              <label className="block">
-                <span className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider">
-                  <span>Start Time</span>
-                  <Clock className="h-3 w-3 opacity-60" />
-                </span>
-                <input
-                  type="text"
-                  value={startTimeInput}
-                  onChange={(e) => setStartTimeInput(e.target.value)}
-                  placeholder="12:00:00"
-                  className="font-mono-tech w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:ring-1"
+              {includeDateTime && (
+                <div
+                  className="inline-flex rounded-md border p-0.5 text-[10px] font-semibold"
                   style={{
-                    backgroundColor: 'var(--bg-elevated)',
+                    backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
                   }}
-                />
-              </label>
+                >
+                  {(
+                    [
+                      { id: 'step', label: 'Step' },
+                      { id: 'spread', label: 'Spread' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = timeMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTimeMode(opt.id)}
+                        className="rounded px-2 py-0.5 transition"
+                        style={{
+                          backgroundColor: active
+                            ? 'var(--accent-amber)'
+                            : 'transparent',
+                          color: active ? '#000' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+
+            {includeDateTime ? (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider">
+                      Shooting Date
+                    </span>
+                    <input
+                      type="date"
+                      value={formDate}
+                      onChange={(e) => setFormDate(e.target.value)}
+                      className="font-mono-tech w-full rounded-lg border px-2 py-1.5 text-xs outline-none focus:ring-1"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
+                      <span>Start Time</span>
+                      <Clock className="h-3 w-3 opacity-60" />
+                    </span>
+                    <input
+                      type="text"
+                      value={startTimeInput}
+                      onChange={(e) => setStartTimeInput(e.target.value)}
+                      placeholder="12:00:00"
+                      className="font-mono-tech w-full rounded-lg border px-2 py-1.5 text-xs outline-none focus:ring-1"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {timeMode === 'step' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <span
+                        className="text-[10px] uppercase"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        Step:
+                      </span>
+                      {STEP_PRESETS.map((preset) => {
+                        const active = stepSeconds === preset.seconds;
+                        return (
+                          <button
+                            key={preset.seconds}
+                            type="button"
+                            onClick={() => setStepSeconds(preset.seconds)}
+                            className="font-mono-tech rounded border px-2 py-0.5 text-[10px] font-semibold transition"
+                            style={{
+                              backgroundColor: active
+                                ? 'var(--accent-amber-soft)'
+                                : 'var(--bg-surface)',
+                              borderColor: active
+                                ? 'var(--accent-amber)'
+                                : 'var(--border-subtle)',
+                              color: active
+                                ? 'var(--accent-amber)'
+                                : 'var(--text-secondary)',
+                            }}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!formDate.trim()}
+                      onClick={() =>
+                        handleApplyTimeOnly(selectedCount > 0 ? 'selected' : 'all')
+                      }
+                      className="font-mono-tech rounded border px-2 py-0.5 text-[10px] font-semibold transition hover:opacity-85 disabled:opacity-40"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      Stamp Time Only
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-end gap-2">
+                    <label className="block flex-1">
+                      <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider">
+                        End Time (Evenly Spread)
+                      </span>
+                      <input
+                        type="text"
+                        value={endTimeInput}
+                        onChange={(e) => setEndTimeInput(e.target.value)}
+                        placeholder="13:00:00"
+                        className="font-mono-tech w-full rounded-lg border px-2 py-1.5 text-xs outline-none focus:ring-1"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={!formDate.trim()}
+                      onClick={() =>
+                        handleApplyTimeOnly(selectedCount > 0 ? 'selected' : 'all')
+                      }
+                      className="font-mono-tech shrink-0 rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold transition hover:opacity-85 disabled:opacity-40"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      Stamp Only
+                    </button>
+                  </div>
+                )}
+
+                {suggestedNextTime && (
+                  <div
+                    className="font-mono-tech flex items-center justify-between gap-2 text-[10px]"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <span>
+                      Auto-continues after #{String(suggestedNextTime.sourceIndex + 1).padStart(2, '0')}
+                    </span>
+                    {startTimeInput !== suggestedNextTime.startTime && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStartTimeInput(suggestedNextTime.startTime)
+                        }
+                        className="underline"
+                        style={{ color: 'var(--accent-amber)' }}
+                      >
+                        Use {suggestedNextTime.startTime}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                Existing per-frame dates &amp; times will be preserved when applying
+                gear or roll defaults.
+              </p>
+            )}
+          </div>
+
+          {/* Roll Metadata Form */}
+          <div className="space-y-3">
 
             <div className="grid grid-cols-2 gap-2">
               <label className="block">

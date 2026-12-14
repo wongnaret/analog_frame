@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  buildSequentialExifTimestamp,
+  buildDistributedExifTimestamps,
   compareFileNamesNaturally,
+  detectDuplicateTimestampIds,
   exportTaggedJpegsAsZip,
   generateThumbnailUrl,
   isJpegFileName,
@@ -10,6 +11,7 @@ import {
   writeTaggedJpegInPlace,
   type FileSystemFileHandleLike,
   type TaggerFileSource,
+  type TimeDistributionMode,
 } from '../core/exif/fileSystem';
 import { DEFAULT_SCANNER } from '../core/exif/parser';
 import { readExifFromFile } from '../core/exif/reader';
@@ -290,23 +292,36 @@ export function useExifTaggerStore() {
     [selectedIds],
   );
 
-  const applySequentialTimestamps = useCallback(
-    (dateStr: string, startTimeStr: string, scope: 'selected' | 'all' = 'all') => {
+  const applyDistributedTimestamps = useCallback(
+    (params: {
+      date: string;
+      startTime: string;
+      endTime?: string;
+      mode: TimeDistributionMode;
+      stepSeconds: number;
+      scope: 'selected' | 'all';
+    }) => {
       const list = itemsRef.current;
       const targetList =
-        scope === 'all'
+        params.scope === 'all'
           ? list
           : list.filter((item) => selectedIds.has(item.id));
       if (targetList.length === 0) return;
 
+      const stamps = buildDistributedExifTimestamps({
+        date: params.date,
+        startTime: params.startTime,
+        endTime: params.endTime,
+        mode: params.mode,
+        stepSeconds: params.stepSeconds,
+        count: targetList.length,
+      });
+      if (stamps.length !== targetList.length) return;
+
       const stampById = new Map<string, { date: string; exifDateTime: string }>();
       targetList.forEach((item, idx) => {
-        const stamped = buildSequentialExifTimestamp(dateStr, startTimeStr, idx);
-        if (stamped) {
-          stampById.set(item.id, stamped);
-        }
+        stampById.set(item.id, stamps[idx]);
       });
-      if (stampById.size === 0) return;
 
       setItems((prev) =>
         prev.map((item) => {
@@ -333,8 +348,13 @@ export function useExifTaggerStore() {
         for (const id of stampById.keys()) next.delete(id);
         return next;
       });
+
+      const firstTime = stamps[0]?.exifDateTime.split(' ')[1] ?? '';
+      const lastTime = stamps[stamps.length - 1]?.exifDateTime.split(' ')[1] ?? '';
       setStatusMessage(
-        `Assigned sequential timestamps (+1s/frame) to ${stampById.size} frame(s)`,
+        targetList.length === 1
+          ? `Stamped ${params.date} ${firstTime} on 1 frame`
+          : `Stamped ${params.date} (${firstTime} → ${lastTime}) across ${targetList.length} frames`,
       );
     },
     [selectedIds],
@@ -457,6 +477,11 @@ export function useExifTaggerStore() {
     return Array.from(set);
   }, [items]);
 
+  const duplicateTimestampIds = useMemo(
+    () => detectDuplicateTimestampIds(items),
+    [items],
+  );
+
   return {
     folderName,
     items,
@@ -472,6 +497,7 @@ export function useExifTaggerStore() {
     canWriteInPlace,
     supportsFolderPicker: supportsDirectoryPicker(),
     uniqueLensesInFolder,
+    duplicateTimestampIds,
     openFolder,
     openFiles,
     selectSingle,
@@ -481,7 +507,7 @@ export function useExifTaggerStore() {
     clearSelection,
     selectByLens,
     applyPatch,
-    applySequentialTimestamps,
+    applyDistributedTimestamps,
     saveChanges,
     resolveSelectedFiles,
   };

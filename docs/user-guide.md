@@ -1,7 +1,17 @@
 # Analog Frame — User Guide
 
-## 1. Preparing Film Scans with `fix_exif.ps1` (Optional)
-If your lab scans do not contain camera or film metadata, you can tag an entire folder beforehand on Windows using [`fix_exif/fix_exif.ps1`](../fix_exif/fix_exif.ps1):
+## 1. Tagging Film Scans (Visual EXIF Tagger or `fix_exif.ps1`)
+If your lab scans do not contain camera, lens, or film metadata, you have two client-side options:
+
+### Option A: Built-in **EXIF Tagger** Mode *(Recommended for mixed lenses)*
+1. Click **`EXIF Tagger`** in the top header of Analog Frame.
+2. Click **`Open Scan Folder`** (Chrome/Edge desktop for direct lossless in-place writing) or **`Select JPEG Files`** (exports a tagged ZIP on other browsers).
+3. Set roll-wide metadata (`Shooting Date`, `Start Time`, `Camera`, `Scanner`, `Film Stock`, `Box ISO`, `Shot EI`, `Push/Pull`, `Dev Process`, `Artist`) and click **`Apply Roll to All`**.
+4. Use **`Click`**, **`Shift+Click`** (range), or **`Ctrl/Cmd+Click`** (toggle) on the contact sheet thumbnails, then click any **Quick Lens** chip (or type a lens + **Set**) to tag different lenses within the same folder — color-coded pills show which frames use which lens at a glance.
+5. Click **`Write EXIF to Folder`** to inject EXIF losslessly into the original JPEGs (zero pixel re-compression), or click **`Open Selected in Frame Studio`** to frame your favorite shots immediately.
+
+### Option B: CLI Batch Script (`fix_exif.ps1`)
+If you prefer PowerShell on Windows using [`fix_exif/fix_exif.ps1`](../fix_exif/fix_exif.ps1):
 
 1. Ensure `exiftool.exe` (and `exiftool_files/`) sits alongside `fix_exif.ps1` locally.
 2. Run in PowerShell:

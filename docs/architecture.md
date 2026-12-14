@@ -37,7 +37,8 @@ analog_frame/
 
 - **`src/core/exif/parser.ts`**: Pure function `parseAnalogExif(raw)` converts raw EXIF/XMP dictionaries into normalized `PhotoMetadata`.
 - **`src/core/exif/reader.ts`**: Browser wrapper calling `exifr.parse(file, { tiff: true, exif: true, xmp: true, userComment: true })`.
-- **`src/core/exif/writer.ts`**: Injects key metadata back into exported JPEG Data URLs/Blobs using `piexifjs`, sanitizing ASCII-only tags safely.
+- **`src/core/exif/writer.ts`**: Injects key metadata back into exported JPEG Data URLs/Blobs using `piexifjs`, sanitizing ASCII-only tags safely; supports `{ preserveExistingExif: true, softwareMode: 'scanner' }` for lossless in-place EXIF tagging of original lab scans.
+- **`src/core/exif/fileSystem.ts`**: Browser File System Access API (`showDirectoryPicker`), fast batched `300px` thumbnail generator (`createImageBitmap`), sequential `+1s/frame` EXIF timestamp builder, lossless in-place JPEG writer, and zero-compression ZIP fallback.
 - **`src/core/presets/gearStorage.ts`**: Persists previously used `cameras`, `lenses`, `scanners`, `filmStocks`, `artists`, and the last-edited footer `watermarkText` in `localStorage`.
 - **`src/core/presets/cookieConsent.ts`**: Persists and reads cookie/local-storage consent (`accepted` or `essential`) across `localStorage` and `document.cookie`.
 - **`src/core/analytics/ga4.ts`**: Consent-gated Google Analytics 4 (`VITE_GA4_MEASUREMENT_ID`) event helper using Google Consent Mode v2 (disabled on `localhost` / `127.0.0.1`, fires anonymized `photo_upload`, `select_template`, `select_diptych_partner`, `switch_capture_mode`, `export_frame`, `export_zip`, `copy_ig_caption`, `generate_ai_caption`, `support_coffee_click`, and `toggle_theme` events with `template_id`, `capture_mode`, `camera`, `lens`, and `film_stock` only when consent is `accepted`).

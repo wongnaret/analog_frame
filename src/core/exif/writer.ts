@@ -24,14 +24,47 @@ function resolveExifDateTime(metadata: PhotoMetadata): string {
   return '';
 }
 
+export interface WriteExifOptions {
+  /** Merge updated fields on top of existing EXIF segments instead of replacing everything. */
+  preserveExistingExif?: boolean;
+  /** 'analog-frame' (default for framed exports) or 'scanner' (for in-place scan tagging). */
+  softwareMode?: 'analog-frame' | 'scanner';
+}
+
 export function writeExifToJpegDataUrl(
   jpegDataUrl: string,
   metadata: PhotoMetadata,
+  options: WriteExifOptions = {},
 ): string {
-  const zeroth: Record<number, string | number | number[]> = {};
-  const exif: Record<number, string | number | number[]> = {};
+  const { preserveExistingExif = false, softwareMode = 'analog-frame' } = options;
 
-  zeroth[piexif.ImageIFD.Software] = 'Analog Frame';
+  let baseExifObj: Record<string, unknown> = {};
+  if (preserveExistingExif) {
+    try {
+      const loaded = piexif.load(jpegDataUrl) as unknown as Record<string, unknown>;
+      if (loaded && typeof loaded === 'object') {
+        baseExifObj = loaded;
+      }
+    } catch {
+      baseExifObj = {};
+    }
+  }
+
+  const zeroth: Record<number, string | number | number[]> = {
+    ...((baseExifObj['0th'] as Record<number, string | number | number[]>) ?? {}),
+  };
+  const exif: Record<number, string | number | number[]> = {
+    ...((baseExifObj['Exif'] as Record<number, string | number | number[]>) ?? {}),
+  };
+
+  if (softwareMode === 'scanner') {
+    const safeScanner = toAsciiSafe(metadata.scanner ?? '');
+    if (safeScanner) {
+      zeroth[piexif.ImageIFD.Software] = safeScanner;
+    }
+  } else {
+    zeroth[piexif.ImageIFD.Software] = 'Analog Frame';
+  }
 
   if (metadata.camera.trim()) {
     const { make, model } = splitCameraMakeModel(metadata.camera);
@@ -55,9 +88,13 @@ export function writeExifToJpegDataUrl(
     const userCommentParts = [desc, safeFrame ? `Frame: ${safeFrame}` : ''].filter(Boolean);
     if (desc) {
       zeroth[piexif.ImageIFD.ImageDescription] = desc;
+    } else if (preserveExistingExif) {
+      delete zeroth[piexif.ImageIFD.ImageDescription];
     }
     if (userCommentParts.length > 0) {
       exif[piexif.ExifIFD.UserComment] = `ASCII\0\0\0${userCommentParts.join(' | ')}`;
+    } else if (preserveExistingExif) {
+      delete exif[piexif.ExifIFD.UserComment];
     }
 
     const parsedFrameNum = Number.parseInt(safeFrame, 10);
@@ -72,12 +109,17 @@ export function writeExifToJpegDataUrl(
       zeroth[piexif.ImageIFD.Artist] = safeArtist;
       zeroth[piexif.ImageIFD.Copyright] = safeArtist;
     }
+  } else if (preserveExistingExif) {
+    delete zeroth[piexif.ImageIFD.Artist];
+    delete zeroth[piexif.ImageIFD.Copyright];
   }
 
+  const lensTag = piexif.ExifIFD.LensModel ?? 0xa434;
   const safeLens = toAsciiSafe(metadata.lens);
   if (safeLens) {
-    const lensTag = piexif.ExifIFD.LensModel ?? 0xa434;
     exif[lensTag] = safeLens;
+  } else if (preserveExistingExif) {
+    delete exif[lensTag];
   }
 
   const parsedIso = Number.parseInt(metadata.iso.trim(), 10);
@@ -92,7 +134,11 @@ export function writeExifToJpegDataUrl(
     exif[piexif.ExifIFD.DateTimeDigitized] = exifDateTime;
   }
 
-  const exifBytes = piexif.dump({ '0th': zeroth, Exif: exif });
+  const nextExifObj: Record<string, unknown> = preserveExistingExif
+    ? { ...baseExifObj, '0th': zeroth, Exif: exif }
+    : { '0th': zeroth, Exif: exif };
+
+  const exifBytes = piexif.dump(nextExifObj as Parameters<typeof piexif.dump>[0]);
   return piexif.insert(exifBytes, jpegDataUrl);
 }
 
@@ -120,10 +166,11 @@ export async function blobToDataUrl(blob: Blob): Promise<string> {
 export async function writeExifToJpegBlob(
   blob: Blob,
   metadata: PhotoMetadata,
+  options?: WriteExifOptions,
 ): Promise<Blob> {
   try {
     const dataUrl = await blobToDataUrl(blob);
-    const taggedDataUrl = writeExifToJpegDataUrl(dataUrl, metadata);
+    const taggedDataUrl = writeExifToJpegDataUrl(dataUrl, metadata, options);
     return dataUrlToBlob(taggedDataUrl);
   } catch {
     return blob;

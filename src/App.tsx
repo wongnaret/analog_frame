@@ -5,10 +5,11 @@ import { CanvasPreview } from './components/CanvasPreview';
 import { CaptionControls } from './components/CaptionControls';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { EmptyUploadState } from './components/EmptyUploadState';
+import { ExifTaggerWorkspace } from './components/ExifTaggerWorkspace';
 import { ExportControls } from './components/ExportControls';
 import { FilmstripQueue } from './components/FilmstripQueue';
 import { FrameControls } from './components/FrameControls';
-import { Header } from './components/Header';
+import { Header, type AppMode } from './components/Header';
 import { MetadataControls } from './components/MetadataControls';
 import {
   trackBatchZipExport,
@@ -31,6 +32,7 @@ import {
 import { generateSamplePhotoFile } from './core/sample/generateSamplePhoto';
 import { useAnalogFrameStore } from './state/useAnalogFrameStore';
 import { useCaptionManager } from './state/useCaptionManager';
+import { useExifTaggerStore } from './state/useExifTaggerStore';
 
 type InspectorTab = 'frame' | 'canvas' | 'metadata' | 'caption' | 'export';
 
@@ -45,6 +47,8 @@ const TABS: Array<{ id: InspectorTab; label: string; icon: typeof Film }> = [
 export function App() {
   const store = useAnalogFrameStore();
   const captionManager = useCaptionManager(store.selectedPhoto);
+  const exifTagger = useExifTaggerStore();
+  const [appMode, setAppMode] = useState<AppMode>('frame');
   const [activeTab, setActiveTab] = useState<InspectorTab>('frame');
   const [isExporting, setIsExporting] = useState(false);
   const [zipProgress, setZipProgress] = useState<{
@@ -174,6 +178,8 @@ export function App() {
   return (
     <div className="min-h-screen pb-20 lg:pb-8">
       <Header
+        appMode={appMode}
+        onChangeAppMode={setAppMode}
         theme={store.theme}
         onToggleTheme={() => {
           const nextTheme = store.theme === 'dark' ? 'light' : 'dark';
@@ -183,7 +189,19 @@ export function App() {
         onAddFiles={(files) => void handleAddFiles(files)}
       />
 
-      {!selectedPhoto ? (
+      {appMode === 'exif' ? (
+        <ExifTaggerWorkspace
+          tagger={exifTagger}
+          onSendSelectedToFrameStudio={async () => {
+            const files = await exifTagger.resolveSelectedFiles();
+            if (files.length > 0) {
+              await store.addFiles(files, { selectAdded: true });
+              trackPhotoUpload({ count: files.length });
+              setAppMode('frame');
+            }
+          }}
+        />
+      ) : !selectedPhoto ? (
         <EmptyUploadState
           isLoading={store.isLoadingFiles}
           onAddFiles={(files) => void handleAddFiles(files)}
@@ -411,7 +429,7 @@ export function App() {
       )}
 
       {/* Mobile Sticky Bottom Tab Bar */}
-      {selectedPhoto && (
+      {appMode === 'frame' && selectedPhoto && (
         <nav
           aria-label="Editor tabs"
           className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t backdrop-blur-md lg:hidden"

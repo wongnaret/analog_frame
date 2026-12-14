@@ -15,6 +15,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatCompactExifTimestamp,
+  shiftIsoDate,
   suggestNextStartTimeForDate,
   type TimeDistributionMode,
 } from '../core/exif/fileSystem';
@@ -178,6 +179,32 @@ export function ExifTaggerWorkspace({
     [tagger.items],
   );
 
+  const undatedCountInFolder = useMemo(
+    () => tagger.items.filter((i) => !i.metadata.date.trim()).length,
+    [tagger.items],
+  );
+
+  const isMultiDayRoll = tagger.uniqueDatesInFolder.length > 1;
+
+  const dateSelectionState = useMemo(() => {
+    const targets = tagger.selectedItems.length > 0 ? tagger.selectedItems : tagger.items;
+    const distinctSet = new Set<string>();
+    let undatedCount = 0;
+    for (const item of targets) {
+      const d = item.metadata.date.trim();
+      if (d) {
+        distinctSet.add(d);
+      } else {
+        undatedCount += 1;
+      }
+    }
+    const distinctDates = Array.from(distinctSet).sort();
+    const isMixed =
+      distinctDates.length > 1 ||
+      (distinctDates.length === 1 && undatedCount > 0);
+    return { isMixed, distinctDates, undatedCount };
+  }, [tagger.selectedItems, tagger.items]);
+
   const exposureDelta = useMemo(
     () => calculateFilmExposureDelta(formBoxIso, formIso),
     [formBoxIso, formIso],
@@ -226,7 +253,15 @@ export function ExifTaggerWorkspace({
       },
       scope,
     );
-    if (includeDateTime && formDate.trim()) {
+    // Protect multi-day rolls: "Apply Roll to All" preserves per-day timestamps
+    // when the roll already spans multiple dates. Use "Stamp Time Only" or "Apply to Selected"
+    // to stamp specific date/time groups.
+    const shouldStampTimestamps =
+      includeDateTime &&
+      Boolean(formDate.trim()) &&
+      !(scope === 'all' && isMultiDayRoll);
+
+    if (shouldStampTimestamps) {
       tagger.applyDistributedTimestamps({
         date: formDate.trim(),
         startTime: startTimeInput,
@@ -573,6 +608,54 @@ export function ExifTaggerWorkspace({
           </div>
         )}
 
+        {/* Multi-Day Date Group Filter Pills */}
+        {(tagger.uniqueDatesInFolder.length > 0 || undatedCountInFolder > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 px-1">
+            <span
+              className="text-[10px] font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Select by Date:
+            </span>
+            {tagger.uniqueDatesInFolder.map((dateStr) => {
+              const count = tagger.items.filter(
+                (i) => i.metadata.date.trim() === dateStr,
+              ).length;
+              const shortLabel = dateStr.replace(/^\d{4}-(\d{2})-(\d{2})$/, '$1/$2');
+              return (
+                <button
+                  key={dateStr}
+                  type="button"
+                  onClick={() => tagger.selectByDate(dateStr)}
+                  title={`Select all ${count} frame(s) on ${dateStr}`}
+                  className="font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] font-medium transition hover:opacity-85"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  {shortLabel} ({count})
+                </button>
+              );
+            })}
+            {undatedCountInFolder > 0 && (
+              <button
+                type="button"
+                onClick={() => tagger.selectByDate('')}
+                className="font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] transition hover:opacity-85"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                No Date ({undatedCountInFolder})
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Loading Progress Bar */}
         {tagger.loadProgress && (
           <div
@@ -904,19 +987,45 @@ export function ExifTaggerWorkspace({
             className="space-y-2.5 rounded-xl border p-3"
             style={{
               backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
+              borderColor: dateSelectionState.isMixed
+                ? 'var(--accent-amber)'
+                : 'var(--border-subtle)',
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
-                <input
-                  type="checkbox"
-                  checked={includeDateTime}
-                  onChange={(e) => setIncludeDateTime(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded accent-amber-500"
-                />
-                <span>Include Date &amp; Time</span>
-              </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
+                  <input
+                    type="checkbox"
+                    checked={includeDateTime}
+                    onChange={(e) => setIncludeDateTime(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded accent-amber-500"
+                  />
+                  <span>Date &amp; Time</span>
+                </label>
+                {dateSelectionState.isMixed && (
+                  <span
+                    className="font-mono-tech rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--accent-amber-soft)',
+                      color: 'var(--accent-amber)',
+                    }}
+                    title={`Dates in selection: ${[
+                      ...dateSelectionState.distinctDates,
+                      ...(dateSelectionState.undatedCount > 0
+                        ? [`${dateSelectionState.undatedCount} undated`]
+                        : []),
+                    ].join(', ')}`}
+                  >
+                    Mixed (
+                    {dateSelectionState.distinctDates.length}
+                    {dateSelectionState.undatedCount > 0
+                      ? ` + ${dateSelectionState.undatedCount} empty`
+                      : ' days'}
+                    )
+                  </span>
+                )}
+              </div>
 
               {includeDateTime && (
                 <div
@@ -958,8 +1067,44 @@ export function ExifTaggerWorkspace({
               <>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider">
-                      Shooting Date
+                    <span className="mb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
+                      <span>Shooting Date</span>
+                      {formDate.trim() && (
+                        <span className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setFormDate((prev) => shiftIsoDate(prev, -1));
+                            }}
+                            title="Previous day (-1d)"
+                            className="font-mono-tech rounded border px-1 py-0 text-[9px] font-semibold transition hover:opacity-80"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              borderColor: 'var(--border-subtle)',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            -1d
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setFormDate((prev) => shiftIsoDate(prev, 1));
+                            }}
+                            title="Next day (+1d)"
+                            className="font-mono-tech rounded border px-1 py-0 text-[9px] font-semibold transition hover:opacity-80"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              borderColor: 'var(--border-subtle)',
+                              color: 'var(--accent-amber)',
+                            }}
+                          >
+                            +1d
+                          </button>
+                        </span>
+                      )}
                     </span>
                     <input
                       type="date"
@@ -1099,6 +1244,14 @@ export function ExifTaggerWorkspace({
                       </button>
                     )}
                   </div>
+                )}
+                {isMultiDayRoll && (
+                  <p
+                    className="text-[10px] leading-snug"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Multi-day roll ({tagger.uniqueDatesInFolder.length} days): <strong>Apply Roll to All</strong> preserves per-day dates. Select a group + <strong>Stamp Time Only</strong> to update a specific day.
+                  </p>
                 )}
               </>
             ) : (

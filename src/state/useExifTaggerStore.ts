@@ -260,6 +260,14 @@ export function useExifTaggerStore() {
     setSelectedIds(new Set(matched));
   }, []);
 
+  const selectByDate = useCallback((date: string) => {
+    const clean = date.trim();
+    const matched = itemsRef.current
+      .filter((item) => item.metadata.date.trim() === clean)
+      .map((item) => item.id);
+    setSelectedIds(new Set(matched));
+  }, []);
+
   const applyPatch = useCallback(
     (patch: Partial<PhotoMetadata>, scope: 'selected' | 'all' = 'selected') => {
       const targetIds =
@@ -477,6 +485,15 @@ export function useExifTaggerStore() {
     return Array.from(set);
   }, [items]);
 
+  const uniqueDatesInFolder = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of items) {
+      const d = item.metadata.date.trim();
+      if (d) set.add(d);
+    }
+    return Array.from(set).sort();
+  }, [items]);
+
   const duplicateTimestampIds = useMemo(
     () => detectDuplicateTimestampIds(items),
     [items],
@@ -497,6 +514,7 @@ export function useExifTaggerStore() {
     canWriteInPlace,
     supportsFolderPicker: supportsDirectoryPicker(),
     uniqueLensesInFolder,
+    uniqueDatesInFolder,
     duplicateTimestampIds,
     openFolder,
     openFiles,
@@ -506,6 +524,7 @@ export function useExifTaggerStore() {
     selectAll,
     clearSelection,
     selectByLens,
+    selectByDate,
     applyPatch,
     applyDistributedTimestamps,
     saveChanges,

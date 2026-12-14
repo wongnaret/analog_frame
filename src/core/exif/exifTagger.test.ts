@@ -8,6 +8,7 @@ import {
   detectDuplicateTimestampIds,
   formatCompactExifTimestamp,
   isJpegFileName,
+  shiftIsoDate,
   suggestNextStartTimeForDate,
 } from './fileSystem';
 import { parseAnalogExif } from './parser';
@@ -108,6 +109,8 @@ describe('EXIF Tagger helpers (fileSystem & lossless writer)', () => {
     expect(formatCompactExifTimestamp('2026:09:13 09:05:00', '2026-09-13')).toBe(
       '09/13 09:05:00',
     );
+    expect(shiftIsoDate('2026-09-30', 1)).toBe('2026-10-01');
+    expect(shiftIsoDate('2026-10-01', -1)).toBe('2026-09-30');
   });
 
   it('preserves scanner Software tag and merges EXIF losslessly in scanner mode', async () => {

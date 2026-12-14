@@ -351,6 +351,16 @@ export function detectDuplicateTimestampIds(
   return dupes;
 }
 
+export function shiftIsoDate(dateStr: string, deltaDays: number): string {
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return dateStr;
+  const dt = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + deltaDays),
+  );
+  if (Number.isNaN(dt.getTime())) return dateStr;
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+
 export function formatCompactExifTimestamp(
   exifDateTime: string,
   dateFallback: string,

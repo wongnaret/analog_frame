@@ -25,3 +25,6 @@ npm run dev
 - [User Guide (Desktop & Mobile PWA)](docs/user-guide.md)
 - [Setup & Firebase Deployment](docs/setup.md)
 - [Project Engineering Rules](AGENTS.md)
+
+## License
+Released under the [GNU General Public License v3.0 (GPL-3.0)](LICENSE).

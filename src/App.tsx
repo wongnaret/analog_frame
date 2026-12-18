@@ -8,6 +8,7 @@ import { EmptyUploadState } from './components/EmptyUploadState';
 import { ExifTaggerWorkspace } from './components/ExifTaggerWorkspace';
 import { ExportControls } from './components/ExportControls';
 import { FilmstripQueue } from './components/FilmstripQueue';
+import { Footer } from './components/Footer';
 import { FrameControls } from './components/FrameControls';
 import { Header, type AppMode } from './components/Header';
 import { MetadataControls } from './components/MetadataControls';
@@ -20,7 +21,13 @@ import {
   trackPhotoUpload,
   trackTemplateSelect,
   trackThemeToggle,
+  updateAnalyticsConsent,
 } from './core/analytics/ga4';
+import {
+  loadCookieConsent,
+  saveCookieConsent,
+  type CookieConsentChoice,
+} from './core/presets/cookieConsent';
 import { copyTextToClipboard } from './core/caption/generator';
 import {
   buildExportFilename,
@@ -56,6 +63,17 @@ export function App() {
     total: number;
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentChoice | null>(
+    () => loadCookieConsent(),
+  );
+  const [isCookiePrefsOpen, setIsCookiePrefsOpen] = useState(false);
+
+  const handleSaveCookieConsent = (choice: CookieConsentChoice) => {
+    saveCookieConsent(choice);
+    updateAnalyticsConsent(choice);
+    setCookieConsent(choice);
+    setIsCookiePrefsOpen(false);
+  };
 
   const selectedPhoto = store.selectedPhoto;
   const partnerPhoto =
@@ -176,7 +194,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen pb-20 lg:pb-8">
+    <div
+      className={`flex min-h-screen flex-col ${
+        appMode === 'frame' && selectedPhoto ? 'pb-20 lg:pb-0' : ''
+      }`}
+    >
       <Header
         appMode={appMode}
         onChangeAppMode={setAppMode}
@@ -189,7 +211,8 @@ export function App() {
         onAddFiles={(files) => void handleAddFiles(files)}
       />
 
-      {appMode === 'exif' ? (
+      <div className="flex-1">
+        {appMode === 'exif' ? (
         <ExifTaggerWorkspace
           tagger={exifTagger}
           onSendSelectedToFrameStudio={async () => {
@@ -426,7 +449,14 @@ export function App() {
             </div>
           </section>
         </main>
-      )}
+        )}
+      </div>
+
+      {/* Minimal Legal & Privacy Footer */}
+      <Footer
+        cookieConsent={cookieConsent}
+        onOpenCookiePreferences={() => setIsCookiePrefsOpen(true)}
+      />
 
       {/* Mobile Sticky Bottom Tab Bar */}
       {appMode === 'frame' && selectedPhoto && (
@@ -461,7 +491,14 @@ export function App() {
         </nav>
       )}
       {/* Cookie & Local Storage Consent */}
-      <CookieConsentBanner hasPhotos={Boolean(selectedPhoto)} />
+      <CookieConsentBanner
+        hasPhotos={appMode === 'frame' && Boolean(selectedPhoto)}
+        consent={cookieConsent}
+        isPreferencesOpen={isCookiePrefsOpen}
+        onOpenPreferences={() => setIsCookiePrefsOpen(true)}
+        onClosePreferences={() => setIsCookiePrefsOpen(false)}
+        onSaveConsent={handleSaveCookieConsent}
+      />
     </div>
   );
 }

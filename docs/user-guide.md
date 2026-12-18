@@ -79,3 +79,9 @@ Use the **-90° / +90° Rotate** buttons below the preview if a scan needs orien
 Analog Frame works offline once loaded:
 - **iOS (Safari)**: Open the site → tap the **Share** icon → **Add to Home Screen**.
 - **Android (Chrome)**: Open the site → tap the menu (`⋮`) → **Install app** / **Add to Home screen**.
+
+---
+
+## 4. Privacy & Cookie Preferences
+- All image processing, EXIF tagging, and ZIP exports happen **100% locally in your browser** — photos are never uploaded to a server.
+- Click **`Cookie Preferences`** in the bottom footer bar at any time to review strictly necessary local storage or toggle optional anonymous analytics (GA4) on or off.
